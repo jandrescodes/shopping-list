@@ -11,56 +11,46 @@
         bound with x-text on the client, never {!! !!} nor x-html.
     --}}
     <div id="list-app" data-slug="{{ $list->slug }}" data-version="{{ $list->version }}" x-data="listApp()">
-        <p x-show="error" x-cloak x-text="error" role="alert" class="mb-3 rounded-lg bg-red-50 p-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-200"
-            style="display:none"></p>
+        <x-notice tone="red" x-show="error" x-cloak x-text="error" role="alert" style="display:none" />
 
         {{-- Sin conexión: la última lectura sigue visible; las escrituras
              fallan con aviso y no se encolan. --}}
-        <p x-show="showOfflineNotice" x-cloak role="status" class="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
-            style="display:none">
+        <x-notice tone="amber" x-show="showOfflineNotice" x-cloak role="status" style="display:none">
             Sin conexión. Ves la última versión conocida; los cambios necesitan red.
-        </p>
+        </x-notice>
 
         {{-- Compartir: la hoja nativa, o portapapeles + este aviso, o la URL en
              claro si el navegador no da ninguna de las dos. --}}
-        <p x-show="shareNotice" x-cloak x-text="shareNotice" role="status"
-            class="mb-3 rounded-lg bg-green-50 p-2 text-sm text-green-800 dark:bg-green-950 dark:text-green-200" style="display:none"></p>
-        <p x-show="shareUrl" x-cloak role="status" class="mb-3 rounded-lg bg-gray-100 p-2 text-sm dark:bg-gray-800 dark:text-gray-200" style="display:none">
+        <x-notice tone="green" x-show="shareNotice" x-cloak x-text="shareNotice" role="status" style="display:none" />
+        <x-notice tone="gray" x-show="shareUrl" x-cloak role="status" style="display:none">
             Copia este enlace: <span x-text="shareUrl" class="break-all font-mono"></span>
-        </p>
+        </x-notice>
 
         {{-- Copiar como texto: confirmación con fondo propio (teal) y, si el
              navegador niega el portapapeles, el texto en un campo seleccionado. --}}
-        <p id="export-notice" x-show="exportNotice" x-cloak x-text="exportNotice" role="status"
-            class="mb-3 rounded-lg bg-teal-50 p-2 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-200" style="display:none"></p>
+        <x-notice tone="teal" id="export-notice" x-show="exportNotice" x-cloak x-text="exportNotice" role="status"
+            style="display:none" />
         <div x-show="exportFallback" x-cloak style="display:none" class="mb-3">
-            <label for="export-fallback" class="mb-1 block text-sm text-gray-700 dark:text-gray-300">Copia este texto:</label>
+            <label for="export-fallback" class="mb-1 block text-sm text-gray-700 dark:text-gray-300">Copia este
+                texto:</label>
             <textarea id="export-fallback" x-ref="exportFallback" x-model="exportFallback" readonly rows="6"
                 class="w-full rounded-lg border border-gray-300 p-2 font-mono text-sm dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100"></textarea>
         </div>
 
         {{-- Reiniciar compras: aviso propio (sky) que comparte la ranura de
              deshacer con el borrado de ítem; el último aviso reemplaza al anterior. --}}
-        <div id="reset-undo" x-show="resetUndo" x-cloak role="status" style="display:none"
-            class="mb-3 flex items-center justify-between gap-3 rounded-lg bg-sky-50 p-2 text-sm dark:bg-sky-950 dark:text-sky-200">
+        <x-undo-notice tone="sky" action="undoReset()" id="reset-undo" x-show="resetUndo" x-cloak role="status"
+            style="display:none">
             <span>Compras reiniciadas</span>
-            <button type="button" x-on:click="undoReset()"
-                class="relative shrink-0 font-semibold text-sky-800 underline dark:text-sky-200 before:absolute before:left-1/2 before:top-1/2 before:h-11 before:w-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] focus-visible:outline-2 focus-visible:outline-blue-500">
-                Deshacer
-            </button>
-        </div>
+        </x-undo-notice>
 
         {{-- Deshacer borrado de ítem: ventana de gracia de 5 s tras un delete
              confirmado por la API (sin UI optimista ni escrituras encoladas);
              "deshacer" recrea el ítem con el mismo contenido, no revierte el id. --}}
-        <div x-show="pendingUndo" x-cloak role="status" style="display:none"
-            class="mb-3 flex items-center justify-between gap-3 rounded-lg bg-blue-50 p-2 text-sm dark:bg-blue-950 dark:text-blue-200">
+        <x-undo-notice tone="blue" action="undoRemove()" x-show="pendingUndo" x-cloak role="status"
+            style="display:none">
             <span x-text="pendingUndo ? ('Ítem eliminado — ' + pendingUndo.name) : 'Ítem eliminado'"></span>
-            <button type="button" x-on:click="undoRemove()"
-                class="relative shrink-0 font-semibold text-blue-700 underline dark:text-blue-300 before:absolute before:left-1/2 before:top-1/2 before:h-11 before:w-11 before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] focus-visible:outline-2 focus-visible:outline-blue-500">
-                Deshacer
-            </button>
-        </div>
+        </x-undo-notice>
 
         <header class="mb-4">
             <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-3">
@@ -75,11 +65,11 @@
                     <input id="rename-input" x-ref="renameInput" name="name" type="text" value="{{ $list->name }}"
                         :value="listName"
                         x-on:keydown.escape="editingName = false; $nextTick(() => $refs.menuButton.focus())" maxlength="60"
-                        required class="min-w-0 flex-1 rounded-lg border border-gray-300 px-2 py-1 text-base dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
-                    <button type="submit"
-                        class="shrink-0 rounded-lg bg-blue-600 min-h-11 px-3 text-sm font-semibold text-white">
+                        required
+                        class="min-w-0 flex-1 rounded-lg border border-gray-300 px-2 py-1 text-base dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
+                    <x-button.primary size="compact">
                         Guardar
-                    </button>
+                    </x-button.primary>
                 </form>
 
                 {{-- Opciones de la lista: un solo botón en el encabezado. Los
@@ -98,42 +88,35 @@
                     </button>
                     <div id="list-menu" x-show="menuOpen" x-cloak style="display:none"
                         class="absolute right-0 z-10 mt-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
-                        <button type="button"
-                            x-on:click="menuOpen = false; editingName = true; $nextTick(() => $refs.renameInput.focus())"
-                            class="flex min-h-11 w-full items-center px-4 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-blue-500">
+                        <x-menu-item
+                            x-on:click="menuOpen = false; editingName = true; $nextTick(() => $refs.renameInput.focus())">
                             Renombrar
-                        </button>
-                        <button type="button"
+                        </x-menu-item>
+                        <x-menu-item between
                             x-on:click="menuOpen = false; editingCurrency = true; $nextTick(() => $refs.currencyInput.focus())"
-                            :aria-label="'Cambiar la moneda de la lista (actual: ' + currency + ')'"
-                            class="flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-blue-500">
+                            ::aria-label="'Cambiar la moneda de la lista (actual: ' + currency + ')'">
                             <span>Moneda</span>
                             <span id="currency-chip" class="font-semibold" x-text="currency">{{ $list->currency }}</span>
-                        </button>
-                        <button type="button"
+                        </x-menu-item>
+                        <x-menu-item between
                             x-on:click="menuOpen = false; editingBudget = true; $nextTick(() => $refs.budgetInput.focus())"
-                            :aria-label="'Cambiar el presupuesto de la lista (actual: ' + budgetLabel + ')'"
-                            class="flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-blue-500">
+                            ::aria-label="'Cambiar el presupuesto de la lista (actual: ' + budgetLabel + ')'">
                             <span>Presupuesto</span>
                             <span id="budget-chip" class="font-semibold" x-text="budgetLabel">Sin definir</span>
-                        </button>
-                        <button type="button" x-on:click="menuOpen = false; copyAsText()"
-                            class="flex min-h-11 w-full items-center px-4 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-blue-500">
+                        </x-menu-item>
+                        <x-menu-item x-on:click="menuOpen = false; copyAsText()">
                             Copiar como texto
-                        </button>
-                        <button type="button" x-on:click="menuOpen = false; duplicateList()"
-                            class="flex min-h-11 w-full items-center px-4 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-blue-500">
+                        </x-menu-item>
+                        <x-menu-item x-on:click="menuOpen = false; duplicateList()">
                             Duplicar lista
-                        </button>
-                        <button type="button" x-show="hasPurchased" x-on:click="menuOpen = false; resetPurchased()"
-                            class="flex min-h-11 w-full items-center px-4 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-blue-500">
+                        </x-menu-item>
+                        <x-menu-item x-show="hasPurchased" x-on:click="menuOpen = false; resetPurchased()">
                             Reiniciar compras
-                        </button>
-                        <button type="button"
-                            x-on:click="menuOpen = false; confirmingDelete = true; $nextTick(() => $refs.cancelDelete.focus())"
-                            class="flex min-h-11 w-full items-center px-4 text-left text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-gray-700 focus-visible:outline-2 focus-visible:outline-blue-500">
+                        </x-menu-item>
+                        <x-menu-item variant="danger"
+                            x-on:click="menuOpen = false; confirmingDelete = true; $nextTick(() => $refs.cancelDelete.focus())">
                             Eliminar lista
-                        </button>
+                        </x-menu-item>
                     </div>
                 </div>
 
@@ -147,14 +130,12 @@
                     <input id="currency-input" x-ref="currencyInput" name="currency" type="text" maxlength="5"
                         :value="currency" required autocomplete="off"
                         class="w-24 min-w-0 rounded-lg border border-gray-300 px-2 py-1 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
-                    <button type="submit"
-                        class="shrink-0 rounded-lg bg-blue-600 min-h-11 px-3 text-sm font-semibold text-white">
+                    <x-button.primary size="compact">
                         Guardar
-                    </button>
-                    <button type="button" x-on:click="editingCurrency = false; $nextTick(() => $refs.menuButton.focus())"
-                        class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400">
+                    </x-button.primary>
+                    <x-button.cancel x-on:click="editingCurrency = false; $nextTick(() => $refs.menuButton.focus())">
                         Cancelar
-                    </button>
+                    </x-button.cancel>
                 </form>
 
                 {{-- Budget: same inline pattern as the currency. Leaving it
@@ -166,14 +147,12 @@
                     <input id="budget-input" x-ref="budgetInput" name="budget" type="text" inputmode="decimal"
                         maxlength="11" :value="budget ?? ''" autocomplete="off" :placeholder="'Monto en ' + currency"
                         class="w-32 min-w-0 rounded-lg border border-gray-300 min-h-11 px-2 py-1 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
-                    <button type="submit"
-                        class="shrink-0 rounded-lg bg-blue-600 min-h-11 px-3 text-sm font-semibold text-white">
+                    <x-button.primary size="compact">
                         Guardar
-                    </button>
-                    <button type="button" x-on:click="editingBudget = false; $nextTick(() => $refs.menuButton.focus())"
-                        class="min-h-11 shrink-0 rounded-lg px-3 text-sm text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400">
+                    </x-button.primary>
+                    <x-button.cancel x-on:click="editingBudget = false; $nextTick(() => $refs.menuButton.focus())">
                         Cancelar
-                    </button>
+                    </x-button.cancel>
                 </form>
             </div>
 
@@ -197,15 +176,16 @@
 
             {{-- QR del enlace: se genera en el cliente con canvas. --}}
             <div class="mt-2 flex justify-center" x-show="qrOpen" x-cloak style="display:none">
-                <div id="qr-code" class="inline-block rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700">
+                <div id="qr-code"
+                    class="inline-block rounded-lg border border-gray-200 bg-white p-3 dark:border-gray-700">
                     <canvas x-ref="qrCanvas" class="block" role="img"
                         aria-label="Código QR del enlace de la lista"></canvas>
                 </div>
             </div>
 
             <div x-show="confirmingDelete" style="display:none"
-                class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm dark:border-red-900 dark:bg-red-950" role="alertdialog"
-                aria-label="Confirmar eliminación de la lista">
+                class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm dark:border-red-900 dark:bg-red-950"
+                role="alertdialog" aria-label="Confirmar eliminación de la lista">
                 <p class="mb-2 font-medium text-red-800 dark:text-red-200">
                     ¿Eliminar esta lista y todos sus ítems? No se puede deshacer.
                 </p>
@@ -215,11 +195,10 @@
                             Sí, eliminar
                         </button>
                     </form>
-                    <button type="button" x-ref="cancelDelete"
-                        x-on:click="confirmingDelete = false; $nextTick(() => $refs.menuButton.focus())"
-                        class="min-h-11 rounded-lg px-3 text-gray-600 dark:text-gray-300">
+                    <x-button.cancel tone="plain" x-ref="cancelDelete"
+                        x-on:click="confirmingDelete = false; $nextTick(() => $refs.menuButton.focus())">
                         Cancelar
-                    </button>
+                    </x-button.cancel>
                 </div>
             </div>
         </header>
@@ -228,14 +207,12 @@
             <div class="flex gap-2">
                 <label for="new-item" class="sr-only">Nombre del ítem</label>
                 <div class="relative min-w-0 flex-1">
-                    <input id="new-item" x-ref="newItem" name="name" type="text" maxlength="100" required
-                        autocomplete="off" placeholder="Agregar ítem…" x-model="newName"
-                        role="combobox" aria-autocomplete="list" aria-controls="name-suggestions"
-                        :aria-expanded="showSuggestions" :aria-activedescendant="activeSuggestionId"
+                    <x-text-input id="new-item" x-ref="newItem" name="name" maxlength="100" required
+                        autocomplete="off" placeholder="Agregar ítem…" x-model="newName" role="combobox"
+                        aria-autocomplete="list" aria-controls="name-suggestions" ::aria-expanded="showSuggestions" ::aria-activedescendant="activeSuggestionId"
                         x-on:input="openSuggestions()" x-on:keydown.down.prevent="moveSuggestion(1)"
                         x-on:keydown.up.prevent="moveSuggestion(-1)" x-on:keydown.enter="pickActiveSuggestion($event)"
-                        x-on:keydown.escape="closeSuggestions()" x-on:blur="closeSuggestions()"
-                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
+                        x-on:keydown.escape="closeSuggestions()" x-on:blur="closeSuggestions()" class="w-full" />
                     {{-- Rows keep the focus in the input (mousedown.prevent): a
                          touch or click picks the name without closing the keyboard. --}}
                     <ul id="name-suggestions" role="listbox" aria-label="Sugerencias" x-show="showSuggestions" x-cloak
@@ -244,32 +221,30 @@
                         <template x-for="(name, index) in suggestions" :key="name">
                             <li role="option" :id="'suggestion-' + index" :aria-selected="index === activeSuggestion"
                                 x-text="name" x-on:mousedown.prevent x-on:click="pickSuggestion(name)"
-                                :class="index === activeSuggestion ? 'bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200' : ''"
-                                class="flex min-h-11 cursor-pointer items-center px-3 hover:bg-gray-100 dark:hover:bg-gray-700"></li>
+                                :class="index === activeSuggestion ?
+                                    'bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200' : ''"
+                                class="flex min-h-11 cursor-pointer items-center px-3 hover:bg-gray-100 dark:hover:bg-gray-700">
+                            </li>
                         </template>
                     </ul>
                 </div>
-                <button type="submit" class="shrink-0 rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white">
+                <x-button.primary>
                     Agregar
-                </button>
+                </x-button.primary>
             </div>
             {{-- Second row: three controls do not fit at 320 px, so the optional
                  quantity and price sit below name + button. --}}
             <div class="flex gap-2">
                 <label for="new-quantity" class="sr-only">Cantidad (opcional)</label>
-                <input id="new-quantity" name="quantity" type="text" maxlength="50" autocomplete="off"
-                    placeholder="Cantidad"
-                    class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
+                <x-text-input id="new-quantity" name="quantity" maxlength="50" autocomplete="off"
+                    placeholder="Cantidad" class="min-w-0 flex-1" />
                 <label for="new-price" class="sr-only">Precio (opcional)</label>
-                <input id="new-price" name="price" type="text" inputmode="decimal" maxlength="11"
-                    autocomplete="off" placeholder="Precio ({{ $list->currency }})"
-                    :placeholder="'Precio (' + currency + ')'"
-                    class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
+                <x-text-input id="new-price" name="price" inputmode="decimal" maxlength="11" autocomplete="off"
+                    placeholder="Precio ({{ $list->currency }})" ::placeholder="'Precio (' + currency + ')'" class="min-w-0 flex-1" />
             </div>
             <label for="added-by" class="sr-only">Tu nombre (quién agrega)</label>
-            <input id="added-by" name="added_by" type="text" maxlength="50" autocomplete="off" x-model="author"
-                x-on:change="saveAuthor()" placeholder="Tu nombre (opcional)"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
+            <x-text-input id="added-by" name="added_by" maxlength="50" autocomplete="off" x-model="author"
+                x-on:change="saveAuthor()" placeholder="Tu nombre (opcional)" class="w-full" />
         </form>
 
         {{-- Pre-hydration list: server-ordered, shown until list.js has loaded
@@ -296,7 +271,9 @@
             }
         @endphp
 
-        <ul id="item-list" class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" x-show="!ready">
+        <ul id="item-list"
+            class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700"
+            x-show="!ready">
             @forelse ($items as $item)
                 <li class="grid grid-cols-[2rem_minmax(0,1fr)_auto_2rem] gap-x-2 px-3 py-2 transition-colors duration-300 {{ $item->is_purchased ? 'text-gray-500 dark:text-gray-400' : '' }}"
                     data-item-id="{{ $item->id }}">
@@ -320,14 +297,9 @@
                     @endif
                 </li>
             @empty
-                <li class="flex flex-col items-center gap-2 px-3 py-8 text-center text-sm text-gray-600 dark:text-gray-400">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                        class="size-9 text-gray-400 dark:text-gray-500">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
-                    </svg>
+                <x-empty-state>
                     Esta lista está vacía. Agrega el primer ítem arriba.
-                </li>
+                </x-empty-state>
             @endforelse
         </ul>
 
@@ -335,7 +307,8 @@
              header, never on each row. Hidden as soon as list.js is ready, so
              the client's own total is the only one on screen afterwards. --}}
         @if ($hasPendingPrice)
-            <div class="pending-total mt-4 flex items-baseline justify-end gap-2 text-sm text-gray-600 dark:text-gray-400" x-show="!ready">
+            <div class="pending-total mt-4 flex items-baseline justify-end gap-2 text-sm text-gray-600 dark:text-gray-400"
+                x-show="!ready">
                 <span>Total</span>
                 <span
                     class="text-lg font-semibold text-gray-900 tabular-nums dark:text-gray-100">{{ $list->currency . ' ' . number_format($pendingCents / 100, 2, ',', '.') }}</span>
@@ -345,8 +318,9 @@
         <p id="move-announcement" role="status" class="sr-only" x-text="moveAnnouncement"></p>
 
         {{-- Client-rendered list. All user content bound with x-text. --}}
-        <ul id="client-item-list" class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" x-show="ready"
-            x-cloak style="display:none" x-sort="onSort($item, $position)"
+        <ul id="client-item-list"
+            class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700"
+            x-show="ready" x-cloak style="display:none" x-sort="onSort($item, $position)"
             x-sort:config="{ draggable: '[data-pending]' }">
             <template x-for="item in items" :key="item.id">
                 <li class="grid grid-cols-[2rem_minmax(0,1fr)_auto_auto] gap-x-2 px-3 py-2 transition-colors duration-300"
@@ -354,7 +328,8 @@
                     :class="item.is_purchased ? 'text-gray-500 dark:text-gray-400' : ''">
                     <label
                         class="col-start-1 row-span-2 row-start-1 -my-2 -ml-3 flex w-11 shrink-0 cursor-pointer justify-center">
-                        <input type="checkbox" class="mt-4.5 size-6 rounded border-gray-300 accent-blue-600 dark:border-gray-500"
+                        <input type="checkbox"
+                            class="mt-4.5 size-6 rounded border-gray-300 accent-blue-600 dark:border-gray-500"
                             :checked="item.is_purchased" x-on:change="togglePurchased(item)"
                             :aria-label="(item.is_purchased ? 'Desmarcar ' : 'Marcar ') + item.name">
                     </label>
@@ -418,7 +393,8 @@
                             x-on:keydown.enter.prevent="startEdit(item)" x-on:keydown.space.prevent="startEdit(item)"
                             tabindex="0" role="button" :aria-label="'Editar la cantidad de ' + item.name"
                             class="item-quantity relative rounded-lg bg-gray-100 px-2 py-1 font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300 before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-[''] hover:text-blue-700 dark:hover:text-blue-300 focus-visible:outline-2 focus-visible:outline-blue-500"></span>
-                        <span x-show="item.added_by" x-text="item.added_by" class="text-gray-500 dark:text-gray-400"></span>
+                        <span x-show="item.added_by" x-text="item.added_by"
+                            class="text-gray-500 dark:text-gray-400"></span>
                     </div>
                     <div class="col-start-4 row-start-1 -mr-3 flex items-center">
                         <button type="button" x-sort:handle x-show="!item.is_purchased && pendingCount > 1"
@@ -438,33 +414,27 @@
                     <div x-show="!item.is_purchased && pendingCount > 1"
                         class="col-start-4 row-start-2 -mr-3 flex items-center">
                         <button type="button" data-move="-1" x-on:click="moveItem(item, -1)"
-                            :disabled="pendingIndex(item) === 0"
-                            :aria-label="'Subir ' + item.name"
+                            :disabled="pendingIndex(item) === 0" :aria-label="'Subir ' + item.name"
                             class="flex min-h-11 min-w-11 items-center justify-center text-gray-500 hover:text-blue-700 dark:text-gray-400 dark:hover:text-blue-300 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:text-gray-300 disabled:hover:text-gray-300 dark:disabled:text-gray-600 dark:disabled:hover:text-gray-600">
                             <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-5">
-                                <path fill-rule="evenodd" clip-rule="evenodd" d="M14.77 12.79a.75.75 0 0 1-1.06-.02L10 8.832 6.29 12.77a.75.75 0 1 1-1.08-1.04l4.25-4.5a.75.75 0 0 1 1.08 0l4.25 4.5a.75.75 0 0 1-.02 1.06Z" />
+                                <path fill-rule="evenodd" clip-rule="evenodd"
+                                    d="M14.77 12.79a.75.75 0 0 1-1.06-.02L10 8.832 6.29 12.77a.75.75 0 1 1-1.08-1.04l4.25-4.5a.75.75 0 0 1 1.08 0l4.25 4.5a.75.75 0 0 1-.02 1.06Z" />
                             </svg>
                         </button>
                         <button type="button" data-move="1" x-on:click="moveItem(item, 1)"
-                            :disabled="pendingIndex(item) === pendingCount - 1"
-                            :aria-label="'Bajar ' + item.name"
+                            :disabled="pendingIndex(item) === pendingCount - 1" :aria-label="'Bajar ' + item.name"
                             class="flex min-h-11 min-w-11 items-center justify-center text-gray-500 hover:text-blue-700 dark:text-gray-400 dark:hover:text-blue-300 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:text-gray-300 disabled:hover:text-gray-300 dark:disabled:text-gray-600 dark:disabled:hover:text-gray-600">
                             <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="size-5">
-                                <path fill-rule="evenodd" clip-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" />
+                                <path fill-rule="evenodd" clip-rule="evenodd"
+                                    d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" />
                             </svg>
                         </button>
                     </div>
                 </li>
             </template>
-            <li x-show="items.length === 0"
-                class="flex flex-col items-center gap-2 px-3 py-8 text-center text-sm text-gray-600 dark:text-gray-400">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                    class="size-9 text-gray-400 dark:text-gray-500">
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                        d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
-                </svg>
+            <x-empty-state x-show="items.length === 0">
                 Esta lista está vacía. Agrega el primer ítem arriba.
-            </li>
+            </x-empty-state>
         </ul>
 
         {{-- Client-side twin of the pre-hydration total above: same place, same
@@ -497,23 +467,23 @@
                 </button>
 
                 <div x-show="confirmingPurge" style="display:none"
-                    class="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800" role="alertdialog"
-                    aria-label="Confirmar limpieza de comprados">
+                    class="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800"
+                    role="alertdialog" aria-label="Confirmar limpieza de comprados">
                     <p class="mb-2 font-medium text-gray-800 dark:text-gray-100">
                         ¿Quitar todos los ítems ya comprados de la lista?
                     </p>
                     <div class="flex gap-2">
                         <form
                             x-on:submit.prevent="purgePurchased().then(() => { if (!confirmingPurge) $nextTick(() => $refs.newItem.focus()) })">
-                            <button type="submit" class="min-h-11 rounded-lg bg-gray-800 px-3 font-semibold text-white dark:bg-gray-600">
+                            <button type="submit"
+                                class="min-h-11 rounded-lg bg-gray-800 px-3 font-semibold text-white dark:bg-gray-600">
                                 Sí, limpiar
                             </button>
                         </form>
-                        <button type="button" x-ref="cancelPurge"
-                            x-on:click="confirmingPurge = false; $nextTick(() => $refs.purgeButton.focus())"
-                            class="min-h-11 rounded-lg px-3 text-gray-600 dark:text-gray-300">
+                        <x-button.cancel tone="plain" x-ref="cancelPurge"
+                            x-on:click="confirmingPurge = false; $nextTick(() => $refs.purgeButton.focus())">
                             Cancelar
-                        </button>
+                        </x-button.cancel>
                     </div>
                 </div>
             </div>
