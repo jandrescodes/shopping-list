@@ -66,6 +66,11 @@ correr en el hosting compartido Premium de Hostinger. Sin cuentas de usuario: el
   `dark:text-gray-500` solo en íconos decorativos). Páginas independientes
   (`offline`, `errors/500`): `<style>` propio con
   `@media (prefers-color-scheme: dark)`, sin build. Detalle y mapeo por rol en `docs/ui-guidelines.md`.
+- Skill `modern-web-guidance` (plugin de Google Chrome, instalado a nivel
+  proyecto y fuera de Git): se consulta al implementar HTML, CSS o JS de
+  cliente nuevo, con objetivo de navegadores Baseline «Widely available» y sin
+  más límite. En un refactor que exige marcado y CSS idénticos solo se
+  consulta; sus mejoras van a una spec propia.
 - Package manager: `npm` (no pnpm). Dependencias de front con versión exacta
   pineada (`npm i --save-exact`); del front, a Hostinger sube `public/build/`
   (compilado en el runner), nunca `node_modules/`.
@@ -169,6 +174,14 @@ Transport-Security`, todas las respuestas) y `ReferrerPolicy` (`no-referrer`:
   clase clara y añade su propio `dark:bg-<color>-950`: una clase de oscuro sin
   prefijo nunca reutiliza un fondo reservado. `#qr-code` no recibe variante de
   fondo (el QR se escanea sobre blanco); solo su borde.
+- **Componentes Blade** (`resources/views/components/`: `notice`,
+  `undo-notice`, `menu-item`, `empty-state`, `text-input`, `button.primary`,
+  `button.cancel`): la variante va por prop con clases literales y `class`
+  solo añade; una variante desconocida lanza excepción. Los atributos
+  dinámicos de Alpine se escriben `::attr` y sus expresiones llevan solo
+  comillas simples; las directivas sin valor (`x-sort:handle`,
+  `x-on:mousedown.prevent`) no pasan por componentes, porque Blade las imprime
+  como `clave="clave"`. Reglas y alcance en `docs/ui-guidelines.md`.
 - **Tests táctiles**: `Input.synthesizeScrollGesture` no scrollea en Chromium
   headless; los gestos de `list-order.spec.js` usan
   `Input.dispatchTouchEvent` (start, moves, end) con `hasTouch` e `isMobile`.
@@ -230,7 +243,7 @@ documento derivado de los artefactos, tras aprobar una propuesta.
 
 - **Numeración `specs/NNN`**: contador propio de `specs/`, tres dígitos,
   monótono, sin reutilizar números borrados. Empieza en `001`; la próxima
-  feature es `002`. No es el ordinal del roadmap ni un RF histórico.
+  feature es `009`. No es el ordinal del roadmap ni un RF histórico.
 - Docs profile: lite
 - **Verificación como puerta**: ninguna tarea se marca `[x]` sin
   `php artisan test` en verde y, si tocó `resources/js/`, también

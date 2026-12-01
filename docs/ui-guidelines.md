@@ -125,3 +125,37 @@ edición en curso. El estilo claro no cambia: solo se añaden tokens `dark:`.
   claro. Todo en `tests/e2e/dark-mode.spec.js`.
 - **Pendientes ajenos al tema** detectados al auditar: el input de nombre en
   edición inline no tiene `<label>` y «Agregar» mide 42px (sin `min-h-11`).
+
+## Componentes Blade
+
+Los bloques repetidos de `home` y `list` viven en piezas anónimas de
+`resources/views/components/`: `x-notice`, `x-undo-notice`, `x-menu-item`,
+`x-empty-state`, `x-text-input`, `x-button.primary` y `x-button.cancel`. Son
+vistas delgadas, sin lógica de negocio.
+
+- **Variante por prop, `class` solo añade.** Cada variante (`tone`, `variant`,
+  `size`, `as`) es una cadena de clases literal y completa en un mapa de la
+  pieza; una variante fuera del mapa lanza `InvalidArgumentException`. Lo que
+  llega por `class` se suma: `merge()` no resuelve choques entre utilidades y
+  gana el orden del CSS, no el del atributo.
+- **Clases literales.** Nunca `bg-{{ $tone }}-50`: Tailwind no detecta clases
+  interpoladas y el elemento saldría sin estilo. `app.css` ya escanea
+  `resources/views/**` y `storage/framework/views` (las vistas compiladas):
+  corre `php artisan view:clear` antes de comparar el CSS de un build.
+- **Atributos de Alpine.** Un atributo dinámico (`:placeholder`,
+  `:aria-expanded`, `:aria-label`) se escribe con dos puntos (`::aria-label`)
+  en la etiqueta del componente; con uno, Blade lo evalúa como PHP. Las
+  expresiones de Alpine dentro de un componente usan solo comillas simples.
+- **Sin directivas sin valor.** Blade imprime un atributo sin valor como
+  `clave="clave"`, lo que rompe `x-on:mousedown.prevent` y `x-sort:handle`;
+  esos bloques no se extraen.
+- **Reservados.** El `id` y el fondo de cada aviso (`AGENTS.md`) pasan por
+  `$attributes` y no se tocan; un aviso nuevo no reutiliza un fondo ya tomado.
+- **Fuera de las piezas.** Filas de ítem y todo bajo `x-sort`, paneles de
+  confirmación, formularios en línea (moneda, presupuesto, renombrar), filas de
+  total, `h2` de sección y botones con estilo de enlace: dependen de directivas
+  de Alpine sin valor o de locators por posición. Sus inconsistencias visuales
+  se conservan hasta que una spec las unifique.
+- **Verificación de un cambio en una pieza.** `view:clear`, `npm run build` y
+  comparar el hash del CSS compilado; `php artisan test` (incluye
+  `ViewComponentsTest`) y Playwright completo sin editar specs.

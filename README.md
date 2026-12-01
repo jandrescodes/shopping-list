@@ -118,7 +118,7 @@ resources/js/app.js           Bootstrap global + registro del service worker
 resources/js/home.js          Glue de la home (crear lista, "mis listas")
 resources/js/list.js          Cliente Alpine (edición, polling, compartir, QR y acciones de lista)
 resources/js/throttle.js      Texto compartido del 429 al crear listas
-resources/views/             Vistas Blade
+resources/views/             Vistas Blade (piezas reutilizables en `components/`)
 public/manifest.json         Manifest PWA
 public/sw.js                 Service worker
 lang/es/                     Textos en español
