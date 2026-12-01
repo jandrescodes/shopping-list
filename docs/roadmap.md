@@ -108,8 +108,8 @@
   Arreglado el intermitente de `list-throttle.spec.js` (espera la lista
   hidratada). 281 Pest, 118 Playwright, Larastan y `pint --test` en verde.
 
-- **Modo oscuro** — feature completa (T0-T16 + cierre), versión propuesta
-  **1.7.0**. La interfaz sigue `prefers-color-scheme` (home, lista, 404, 503,
+- **Modo oscuro** — feature completa (T0-T16 + cierre), versión
+  **1.7.0** (2026-11-15). La interfaz sigue `prefers-color-scheme` (home, lista, 404, 503,
   `/offline` y 500) con contraste AA medido con axe en oscuro a 375 y 1280 px;
   el QR conserva su fondo blanco; `CACHE_VERSION` `v6`. Sin interruptor ni JS;
   limitación aceptada: destello claro al arrancar la PWA. Validada RF por RF en
@@ -117,22 +117,32 @@
   166 Playwright, Larastan y `pint --test` en verde).
   → `specs/007-modo-oscuro/`
 
+- **Componentes Blade para las vistas** — feature completa (T0-T9 + cierre),
+  versión **1.7.1** (2026-11-30). Refactor puro: siete piezas anónimas en
+  `resources/views/components/` (avisos, avisos de deshacer, ítems del menú,
+  estados vacíos, campos de texto y botones primarios y de cancelar) sustituyen
+  31 bloques repetidos de `home` y `list`, sin cambio de marcado ni de CSS
+  (hash idéntico). Validada RF por RF en
+  `specs/008-componentes-blade/validation.md` (veredicto: spec cumplida; 292
+  Pest, 166 Playwright, Larastan y `pint --test` en verde, axe sin violaciones).
+  → `specs/008-componentes-blade/`
+
 ## Siguiente 🔜
 
-_Nada en curso._ Pendientes manuales: dar de alta el monitor externo sobre `/up` y probar el modo oscuro en un celular (arranque de la PWA y escaneo del QR).
+- Sin features en curso. Siguiente candidata: spec 009 (ver Backlog).
 
 ## Backlog / ideas 💡
 
 Por orden de valor. Todas caben en el hosting compartido sin colas ni procesos
 persistentes.
 
-- **Componentes Blade para las vistas** — extraer a componentes
-  (`resources/views/components/`) los bloques repetidos de `list.blade.php`,
-  `home.blade.php` y el layout: avisos, campos, botones y filas, hoy con
-  cadenas largas de clases de Tailwind (y de variantes `dark:`) repetidas en el
-  HTML. Cuidado: los avisos reservados y los `id` de los e2e (ver `AGENTS.md`)
-  deben conservar sus clases y ubicación; el refactor no cambia el
-  comportamiento ni el aspecto, y pide la suite e2e completa como puerta.
+- **Prácticas web modernas en la interfaz** (spec 009, después de la 008) —
+  aplicar la skill `modern-web-guidance` sobre los componentes ya extraídos:
+  Popover o `<dialog>` nativos para el menú de opciones y los paneles de
+  confirmación, y posicionamiento con anchor para que el menú no se corte en
+  el borde. A diferencia de la 008, cambia marcado y comportamiento: lleva RF
+  propios y la suite e2e completa como puerta, con cuidado con los `id`, los
+  fondos reservados y los locators (ver `AGENTS.md`).
 
 Descartado a propósito (no recomendado para una lista familiar en hosting
 compartido): categorías de ítems, historial de compras, notificaciones push y

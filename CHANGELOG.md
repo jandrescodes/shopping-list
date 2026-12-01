@@ -5,6 +5,20 @@ Todos los cambios notables de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.7.1] - 2026-11-30
+
+### Cambiado
+
+- **Componentes Blade para las vistas.** Los bloques repetidos de `home` y
+  `list` (avisos, avisos de deshacer, ítems del menú de opciones, estados
+  vacíos, campos de texto y botones primarios y de cancelar) salen de las
+  vistas a siete piezas anónimas en `resources/views/components/`. Refactor
+  puro: el marcado equivalente y el CSS compilado, byte a byte, son los de
+  antes; no hay cambio visible ni de comportamiento. Una variante desconocida
+  falla al renderizar en vez de producir un elemento sin estilo. Las reglas
+  de las piezas quedan en `AGENTS.md` y `docs/ui-guidelines.md`. Validada en
+  `specs/008-componentes-blade/`.
+
 ## [1.7.0] - 2026-11-15
 
 ### Añadido
