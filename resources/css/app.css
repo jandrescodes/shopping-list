@@ -25,6 +25,56 @@ button:disabled {
     cursor: not-allowed;
 }
 
+/* El menú de opciones es un popover: el navegador nativo lo oculta con su
+   hoja de usuario, pero en los navegadores que atiende el polyfill no existe
+   `:popover-open` y el panel se vería desde el primer pintado hasta que
+   cargue el JS (llega en un chunk aparte, tras el import dinámico) y su CSS
+   inyectado. Es la regla que el README del polyfill declara obligatoria para
+   ese hueco: solo se aplica donde el pseudoabierto no existe, y ahí la
+   apertura la marca la clase `.\:popover-open` que añade el polyfill. */
+@supports not selector(:popover-open) {
+    [popover]:not(.\:popover-open) {
+        display: none;
+    }
+}
+
+/* Abajo del botón (`top:100%` del contenedor `relative`) y anclado a la
+   derecha. No `position:fixed`: el light dismiss solo actúa sobre elementos
+   dentro del árbol, y un popover fijo nunca queda "fuera" para el
+   navegador. `inset` y `margin` completos pisan el `inset:0; margin:auto`
+   que el polyfill inyecta en su capa: una capa siempre pierde contra CSS
+   sin capa. */
+#list-menu:where(:popover-open, .\:popover-open) {
+    display: block;
+    position: absolute;
+    inset: 100% 0 auto auto;
+    margin: 0.25rem 0 0;
+}
+
+/* El ancla mejora la colocación si falta espacio debajo o junto a un borde.
+   El posicionamiento base (absolute/right-0/mt-1) sigue vigente fuera de
+   este bloque para navegadores sin Anchor Positioning. */
+@supports (anchor-name: --a) {
+    #list-menu-button {
+        anchor-name: --list-menu-button;
+    }
+
+    #list-menu:where(:popover-open, .\:popover-open) {
+        inset: auto;
+        position-anchor: --list-menu-button;
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-block, flip-inline;
+    }
+}
+
+/* La cota y el scroll interno también aplican en navegadores sin Anchor
+   Positioning: si no cabe por completo en el viewport, los ítems siguen
+   siendo alcanzables sin que el panel crezca fuera de la pantalla. */
+#list-menu {
+    max-height: 80dvh;
+    overflow-y: auto;
+}
+
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';

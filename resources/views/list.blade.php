@@ -75,9 +75,9 @@
                 {{-- Opciones de la lista: un solo botón en el encabezado. Los
                      ítems son botones normales (patrón disclosure, sin
                      role="menu", que exigiría navegación con flechas). --}}
-                <div class="relative shrink-0" x-show="!editingName && !editingCurrency && !editingBudget"
-                    x-on:click.outside="menuOpen = false" x-on:keydown.escape="menuOpen = false; $refs.menuButton.focus()">
-                    <button id="list-menu-button" x-ref="menuButton" type="button" x-on:click="menuOpen = !menuOpen"
+                <div class="relative shrink-0" x-show="!editingName && !editingCurrency && !editingBudget">
+                    <button id="list-menu-button" x-ref="menuButton" type="button"
+                        x-on:click="menuOpen ? $refs.menu.hidePopover() : $refs.menu.showPopover(); menuOpen = !menuOpen"
                         :aria-expanded="menuOpen" aria-controls="list-menu" aria-label="Opciones de la lista"
                         class="inline-flex size-11 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="size-5">
@@ -86,7 +86,7 @@
                             <circle cx="19" cy="12" r="2" />
                         </svg>
                     </button>
-                    <div id="list-menu" x-show="menuOpen" x-cloak style="display:none"
+                    <div id="list-menu" popover="auto" x-ref="menu" x-on:click="$refs.menu.hidePopover()"
                         class="absolute right-0 z-10 mt-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                         <x-menu-item
                             x-on:click="menuOpen = false; editingName = true; $nextTick(() => $refs.renameInput.focus())">

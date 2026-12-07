@@ -188,7 +188,43 @@ document.addEventListener('alpine:init', () => {
             this.offline = navigator.onLine === false;
             window.addEventListener('online', () => this.goOnline());
             window.addEventListener('offline', () => { this.offline = true; });
+            this.initMenuSync();
             this.load();
+        },
+
+        // The popover closes natively (Escape, light dismiss) without Alpine
+        // ever seeing it, while Alpine's state must drive show/hidePopover.
+        // Both directions share one flag so a state change can never re-enter
+        // as an effect and come back as an event (or the other way around).
+        initMenuSync() {
+            const menu = this.$el.querySelector('#list-menu');
+            let syncing = false;
+
+            menu.addEventListener('toggle', () => {
+                if (syncing) return;
+                syncing = true;
+                const open = menu.matches(':popover-open');
+                this.menuOpen = open;
+                // Hand focus back to the button only when it ended up
+                // inside the panel or nowhere; never steal it from elsewhere.
+                if (!open && (menu.contains(document.activeElement) || document.activeElement === document.body)) {
+                    this.$refs.menuButton.focus();
+                }
+                syncing = false;
+            });
+
+            this.$watch('menuOpen', (open) => {
+                if (syncing) return;
+                syncing = true;
+                if (open !== menu.matches(':popover-open')) {
+                    if (open) {
+                        menu.showPopover();
+                    } else {
+                        menu.hidePopover();
+                    }
+                }
+                syncing = false;
+            });
         },
 
         // Back online: the last known list stayed on screen; pull the real
@@ -1290,9 +1326,17 @@ Alpine.plugin(sort);
 
 window.Alpine = Alpine;
 
+// Feature-detect before loading: browsers with native popover support (the
+// common path) never fetch the polyfill chunk. Alpine starts only after the
+// promise resolves, because Alpine's handlers call showPopover()/hidePopover().
+const popoverPolyfillReady =
+    'popover' in HTMLElement.prototype
+        ? Promise.resolve()
+        : import('@oddbird/popover-polyfill');
+
 // Deferred so page-specific modules loaded after this one (e.g. home.js,
 // rendered via @yield('scripts') at the bottom of layout.blade.php) get a
 // chance to register their own Alpine.data() components on 'alpine:init'
 // before Alpine.start() fires that event. Module scripts all finish running
 // before 'DOMContentLoaded', so this still starts Alpine as soon as possible.
-document.addEventListener('DOMContentLoaded', () => Alpine.start());
+document.addEventListener('DOMContentLoaded', () => popoverPolyfillReady.then(() => Alpine.start()));
