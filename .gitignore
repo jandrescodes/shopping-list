@@ -32,3 +32,5 @@ Thumbs.db
 .mcp.json
 .impeccable/
 deliverables/
+/package-lock.json
+/yarn.lock

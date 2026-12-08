@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Browser-level tests for the client layer (RF-6, RF-21, RF-22, RF-23, RF-25,
-// RF-26, RF-27, RF-32). Run with `npx playwright test`, separately from
+// RF-26, RF-27, RF-32). Run with `pnpm exec playwright test`, separately from
 // `php artisan test` -- Pest 4 / pest-plugin-browser need PHP 8.3+ and the
 // environment is on 8.2 (constitution 1).
 //
@@ -26,7 +26,7 @@ export default defineConfig({
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     ],
     webServer: {
-        command: `npm run build && APP_ENV=testing php artisan migrate:fresh --force && APP_ENV=testing E2E_RELAXED_LIMITS=1 php artisan serve --host=127.0.0.1 --port=${PORT}`,
+        command: `pnpm run build && APP_ENV=testing php artisan migrate:fresh --force && APP_ENV=testing E2E_RELAXED_LIMITS=1 php artisan serve --host=127.0.0.1 --port=${PORT}`,
         url: `http://127.0.0.1:${PORT}`,
         reuseExistingServer: false,
         timeout: 120_000,

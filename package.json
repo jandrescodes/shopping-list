@@ -2,7 +2,9 @@
     "$schema": "https://www.schemastore.org/package.json",
     "private": true,
     "type": "module",
+    "packageManager": "pnpm@12.26.0",
     "scripts": {
+        "preinstall": "node -e \"if (!/pnpm/.test(process.env.npm_config_user_agent || '')) { console.error('Este proyecto usa pnpm: corepack enable pnpm && pnpm install'); process.exit(1); }\"",
         "build": "vite build",
         "dev": "vite"
     },
@@ -11,7 +13,7 @@
         "@playwright/test": "1.65.2",
         "@tailwindcss/vite": "4.3.5",
         "axios": "1.22.0",
-        "concurrently": "9.2.4",
+        "concurrently": "9.2.5",
         "laravel-vite-plugin": "3.2.1",
         "tailwindcss": "4.3.5",
         "vite": "8.4.1"
