@@ -116,7 +116,8 @@ app/Models/                  ShoppingList, Item
 routes/api.php               Endpoints de la API
 resources/js/app.js           Bootstrap global + registro del service worker
 resources/js/home.js          Glue de la home (crear lista, "mis listas")
-resources/js/list.js          Cliente Alpine (edición, polling, compartir, QR y acciones de lista)
+resources/js/list.js          Cliente Alpine (estado, ítems y ajustes de la lista)
+resources/js/list/           Fragmentos del cliente: overlays, compartir, polling, sugerencias, orden y helpers
 resources/js/throttle.js      Texto compartido del 429 al crear listas
 resources/views/             Vistas Blade (piezas reutilizables en `components/`)
 public/manifest.json         Manifest PWA

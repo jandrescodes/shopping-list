@@ -96,13 +96,17 @@ correr en el hosting compartido Premium de Hostinger. Sin cuentas de usuario: el
   listas existentes: la migración rellena antes de exigir `NOT NULL`.
 - `resources/js/app.js` (bootstrap + registro del service worker, global),
   `resources/js/home.js` (glue de la home, `@vite` solo ahí),
-  `resources/js/list.js` (Alpine, versión pineada, global),
+  `resources/js/list.js` (Alpine, versión pineada, global: estado, CRUD de
+  ítems y ajustes de la lista), `resources/js/list/` (el resto del componente:
+  helpers puros `storage.js`, `items.js`, `messages.js` y fragmentos por tema
+  `overlays.js`, `share.js`, `polling.js`, `suggestions.js`, `ordering.js`;
+  no son entradas de Vite),
   `resources/js/throttle.js` (texto del 429 de listas en minutos, lo importan
   `home.js` y `list.js`; no es entrada de Vite), `vite.config.js` (`input`)
 - `public/manifest.json`, `public/sw.js`: la rama cache-first solo guarda el shell
   y `/build/*` (`isCacheable`); subir `CACHE_VERSION` al cambiar el shell, porque
   no revalida. `myShoppingLists` (localStorage) se valida con `isValidEntry` en
-  `home.js` y `list.js`: array de `{slug, name}` con `slug` `[A-Za-z0-9_-]+`.
+  `home.js` y `list/storage.js`: array de `{slug, name}` con `slug` `[A-Za-z0-9_-]+`.
 - `resources/views/errors/` (`404` y `503` sobre `errors/layout`; `500`
   standalone): páginas de error web en español; el 404 es idéntico exista o no
   la lista. El `500` no usa el layout ni `@vite` para renderizar aunque el
@@ -182,9 +186,43 @@ Transport-Security`, todas las respuestas) y `ReferrerPolicy` (`no-referrer`:
   comillas simples; las directivas sin valor (`x-sort:handle`,
   `x-on:mousedown.prevent`) no pasan por componentes, porque Blade las imprime
   como `clave="clave"`. Reglas y alcance en `docs/ui-guidelines.md`.
+- **Overlays nativos** (detalle en `docs/ui-guidelines.md`): el menú
+  `#list-menu` es un `popover="auto"` y las confirmaciones `#confirm-delete` y
+  `#confirm-purge` son `<dialog role="alertdialog">` abiertos con
+  `showModal()`. Nunca vuelvas a `x-show`/`@click.outside` ni a un `div` con
+  `role="alertdialog"` para ellos. Alpine sigue siendo la fuente de verdad
+  (`menuOpen`, `confirmingDelete`, `confirmingPurge`) y se sincroniza con los
+  eventos nativos (`toggle`, `close`) en `initMenuSync` e
+  `init*DialogSync` de `list/overlays.js`: cada sentido compara con el estado real
+  (`:popover-open`, `dialog.open`) antes de actuar, sin flag que evite el
+  bucle. El botón del menú decide en `pointerdown` (el clic fuera cierra antes
+  del `click`). Un test e2e que fije `confirmingDelete = true` abre el
+  `<dialog>`; localízalo por su `id`, no por `[role="alertdialog"]` (hay dos).
+  El polyfill `@oddbird/popover-polyfill` (versión exacta) se importa de forma
+  dinámica solo si falta `popover` (`hasNativePopover` en `list/overlays.js`); su capa
+  `@layer popover-polyfill` se declara en `app.css` antes de Tailwind. El
+  posicionamiento del menú usa CSS Anchor Positioning dentro de
+  `@supports (anchor-name: --a)`; sin él, las variables `--menu-top`,
+  `--menu-right`, `--menu-margin` y `--menu-max` (que fija `list/overlays.js` al abrir)
+  son el fallback. Un `<dialog>` lleva `m-auto` (el preflight de Tailwind
+  anula su centrado) y el fondo de `dialog::backdrop` vive en `app.css`, junto con el
+  bloqueo de scroll bajo el modal y la transición de entrada y salida
+  (`@starting-style` + `allow-discrete`, con fundido corto en
+  `prefers-reduced-motion`). Cada confirmación muestra su error de red dentro
+  del diálogo (`#confirm-delete-error`, `#confirm-purge-error`): la página
+  queda inerte y un error fuera no se lee.
 - **Tests táctiles**: `Input.synthesizeScrollGesture` no scrollea en Chromium
   headless; los gestos de `list-order.spec.js` usan
   `Input.dispatchTouchEvent` (start, moves, end) con `hasTouch` e `isMobile`.
+- **Fragmentos del componente de lista** (`resources/js/list/*.js`): cada uno
+  exporta `xMixin()` con métodos y getters que usan `this` del componente, y
+  `list.js` los une con `compose()`. Nunca los mezcles con `{ ...a, ...b }`: el
+  spread evalúa los getters al copiar y Alpine pierde la reactividad. El
+  estado (propiedades de datos) vive solo en `list.js`; un tema nuevo con
+  lógica propia va a un fragmento nuevo, no a `list.js`.
+- **Comentarios y JSDoc de JS**: en español y sobre el porqué. JSDoc
+  (`@param`/`@returns`) solo en los helpers exportados de `list/` y donde la
+  firma no diga el contrato; no se tipan los métodos de Alpine.
 - **Una sola ranura de deshacer** en `list.js`: el borrado de ítem (`pendingUndo`) y el reinicio de compras
   (`resetUndo`) comparten
   `undoTimer` y se limpian mutuamente; el último aviso reemplaza al anterior,
@@ -243,7 +281,7 @@ documento derivado de los artefactos, tras aprobar una propuesta.
 
 - **Numeración `specs/NNN`**: contador propio de `specs/`, tres dígitos,
   monótono, sin reutilizar números borrados. Empieza en `001`; la próxima
-  feature es `009`. No es el ordinal del roadmap ni un RF histórico.
+  feature es `010`. No es el ordinal del roadmap ni un RF histórico.
 - Docs profile: lite
 - **Verificación como puerta**: ninguna tarea se marca `[x]` sin
   `php artisan test` en verde y, si tocó `resources/js/`, también

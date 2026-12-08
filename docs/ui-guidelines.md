@@ -38,8 +38,9 @@ componentes).
   navegación con flechas. `#currency-chip` vive **dentro** del menú cerrado: un
   e2e debe abrirlo antes (`click('#list-menu-button')`). Una acción del menú
   mueve el foco a propósito (`$nextTick(() => $refs.x.focus())`) y lo devuelve
-  al cancelar o guardar; si no, cae al `<body>`. Un panel `role="alertdialog"`
-  enfoca su botón seguro (Cancelar) al abrirse. Orden del menú: Renombrar,
+  al cancelar o guardar; si no, cae al `<body>`. Una confirmación
+  (`<dialog role="alertdialog">`) enfoca su botón seguro (Cancelar, con
+  `autofocus`) al abrirse; ver «Overlays nativos». Orden del menú: Renombrar,
   Moneda, Presupuesto, Copiar como texto, Duplicar lista, Reiniciar compras (solo con
   ítems comprados, `x-show="hasPurchased"`) y Eliminar lista; los avisos de
   esas acciones llevan su propio `id` y fondo (`#export-notice`,
@@ -78,6 +79,69 @@ componentes).
   lectura y borra las tuyas por su marker.
 - **Formateador del IDE.** Debe respetar Pint: uno distinto reescribió
   `fn ($x)` a `fn($x)` en los tests y rompió la indentación de este archivo.
+
+## Overlays nativos
+
+El menú de opciones y las dos confirmaciones usan elementos nativos en vez de
+un `div` con `x-show`: Escape, clic fuera, foco y capa superior los resuelve el
+navegador.
+
+- **Menú.** `#list-menu` es `popover="auto"`; el botón `#list-menu-button`
+  conserva `aria-expanded` y `aria-controls`. Se oculta sin JS con
+  `@supports not selector(:popover-open) { [popover]:not(.\:popover-open) {
+display: none } }` (el polyfill marca la apertura con esa clase). Un clic en
+  un ítem lo cierra (`hidePopover()` en el panel).
+- **Posición.** Con `@supports (anchor-name: --a)` el panel se ancla al botón
+  (`position-area: block-end span-inline-start`, `position-try: most-block-size
+flip-block`): debajo y alineado a la derecha, o arriba si no cabe. Sin
+  Anchor Positioning rigen `--menu-top`, `--menu-right` y `--menu-margin`, que
+  `list/overlays.js` calcula al abrir. En ambos casos `--menu-max` acota el alto al lado
+  con más espacio y el panel hace scroll interno, así que todos los ítems son
+  alcanzables en un viewport corto.
+- **Confirmaciones.** `#confirm-delete` y `#confirm-purge` son `<dialog
+role="alertdialog">` con `aria-label`, abiertos con `showModal()`: Escape
+  cierra, la página queda inerte y el navegador devuelve el foco al invocador.
+  Solo una abierta a la vez (abrir una cierra la otra). «Sí, limpiar» mueve el
+  foco a `#new-item` solo si la limpieza tuvo éxito.
+  El título nombra la lista (`«Feria del sábado»`) o cuenta los comprados y el
+  detalle (`aria-describedby`) cuenta los ítems, ambos con `x-text`. Los botones
+  miden `min-h-11` y se apilan a ancho completo hasta `sm`; «Cancelar» usa
+  `x-button.cancel tone="outlined"` (con borde) y la acción destructiva va a la
+  derecha. Mientras corre la petición el botón queda deshabilitado
+  («Eliminando…» / «Limpiando…»).
+- **Error dentro del diálogo.** Si eliminar o limpiar falla, el mensaje se
+  muestra también dentro del diálogo (`#confirm-delete-error`,
+  `#confirm-purge-error`, `role="status"`, texto rojo con `dark:`), porque el
+  aviso de la página queda inerte tras el fondo. Es el mismo `error` de
+  `list.js` (el estado vive ahí); abrir un diálogo lo limpia.
+- **Scroll bajo el modal.** `dialog:modal` y `dialog::backdrop` llevan
+  `overscroll-behavior: contain` (el fondo además `overflow: hidden`, o no
+  respetaría la regla) para que el scroll no se encadene a la página. Nunca
+  `overflow: hidden` en `html`/`body`.
+- **Animación.** Entrada y salida de 150 ms (opacidad y escala 0,96). El estado
+  cerrado de `dialog` y `dialog::backdrop` incluye `display` y `overlay` en
+  `transition-property` con `transition-behavior: allow-discrete` (en
+  declaración aparte): donde el navegador lo soporta, el cierre se anima
+  (`dialog.open` ya es `false` desde el primer instante); donde no, es
+  instantáneo, sin código de respaldo. Con `prefers-reduced-motion: reduce` no
+  hay escala: queda un fundido de opacidad de 100 ms.
+- **Sincronía con Alpine.** Alpine manda; los eventos `toggle` y `close`
+  actualizan su estado y un `$watch` abre o cierra el elemento solo si su
+  estado real difiere. Sin polyfill cargado (navegador sin `popover`) la
+  aplicación arranca igual; el menú queda cerrado.
+- **Claro y oscuro.** El panel del menú es una superficie flotante
+  (`bg-white border-gray-200`, `dark:bg-gray-800 dark:border-gray-700`). Cada
+  `<dialog>` conserva el tono de su aviso (rojo para eliminar, gris para
+  limpiar) con su par `dark:` en el mismo elemento. `dialog::backdrop` usa
+  `rgb(0 0 0 / 0.5)` en ambos esquemas y no lleva clases de fondo de aviso.
+- **Centrado.** El preflight de Tailwind pone `margin: 0` a todo, lo que anula
+  el centrado nativo del `<dialog>`: lleva `m-auto` más un ancho acotado
+  (`w-[calc(100%-2rem)] max-w-sm`).
+- **Targets.** Los botones de cada confirmación miden `min-h-11` y se
+  alcanzan con Tab dentro del diálogo.
+- **Ids y fondos.** Cada overlay se localiza por su `id` (`#list-menu`,
+  `#confirm-delete`, `#confirm-purge`); sus fondos no reutilizan los
+  reservados para los avisos (`AGENTS.md`).
 
 ## Modo oscuro
 
