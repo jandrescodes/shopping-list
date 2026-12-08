@@ -24,7 +24,7 @@ test('opening a list stores it in "my lists"', async ({ page, request }) => {
     expect(entries[0]).toEqual({ slug, name: 'Cumpleaños' });
 });
 
-test('"quitar de mis listas" removes the entry locally', async ({ page, request }) => {
+test('"quitar de mis listas" removes the entry locally and returns to the home', async ({ page, request }) => {
     const slug = await createList(request);
     await page.goto(`/l/${slug}`);
     await expect(page.locator('#client-item-list')).toBeVisible();
@@ -32,8 +32,11 @@ test('"quitar de mis listas" removes the entry locally', async ({ page, request 
 
     await page.getByRole('button', { name: 'Quitar de mis listas' }).click();
 
+    await expect(page).toHaveURL('/');
     expect(await readEntries(page)).toEqual([]);
-    await expect(page.getByText('Quitada de tus listas')).toBeVisible();
+    await expect(page.getByText('Todavía no has abierto ninguna lista')).toBeVisible();
+    // la lista sigue existiendo en el servidor: solo se olvida en este dispositivo
+    expect((await request.get(`/api/lists/${slug}`)).status()).toBe(200);
 });
 
 test('a 404 from the authoritative load prunes the stored entry (RF-6)', async ({ page, request }) => {

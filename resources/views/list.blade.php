@@ -76,9 +76,9 @@
                      ítems son botones normales (patrón disclosure, sin
                      role="menu", que exigiría navegación con flechas). --}}
                 <div class="relative shrink-0" x-show="!editingName && !editingCurrency && !editingBudget">
-                    <button id="list-menu-button" x-ref="menuButton" type="button"
-                        x-on:click="menuOpen ? $refs.menu.hidePopover() : $refs.menu.showPopover(); menuOpen = !menuOpen"
-                        :aria-expanded="menuOpen" aria-controls="list-menu" aria-label="Opciones de la lista"
+                    <button id="list-menu-button" x-ref="menuButton" type="button" x-on:pointerdown="menuPointerDown()"
+                        x-on:click="toggleMenu()" :aria-expanded="menuOpen" aria-controls="list-menu"
+                        aria-label="Opciones de la lista"
                         class="inline-flex size-11 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-100 focus-visible:outline-2 focus-visible:outline-blue-500">
                         <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" class="size-5">
                             <circle cx="5" cy="12" r="2" />
@@ -86,6 +86,7 @@
                             <circle cx="19" cy="12" r="2" />
                         </svg>
                     </button>
+                    {{-- `popover="auto"`: capa superior, Escape y clic fuera los cierra el navegador. --}}
                     <div id="list-menu" popover="auto" x-ref="menu" x-on:click="$refs.menu.hidePopover()"
                         class="absolute right-0 z-10 mt-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                         <x-menu-item
@@ -113,8 +114,7 @@
                         <x-menu-item x-show="hasPurchased" x-on:click="menuOpen = false; resetPurchased()">
                             Reiniciar compras
                         </x-menu-item>
-                        <x-menu-item variant="danger"
-                            x-on:click="menuOpen = false; confirmingDelete = true; $nextTick(() => $refs.cancelDelete.focus())">
+                        <x-menu-item variant="danger" x-on:click="menuOpen = false; confirmingDelete = true">
                             Eliminar lista
                         </x-menu-item>
                     </div>
@@ -129,6 +129,7 @@
                     <label for="currency-input" class="sr-only">Moneda de la lista</label>
                     <input id="currency-input" x-ref="currencyInput" name="currency" type="text" maxlength="5"
                         :value="currency" required autocomplete="off"
+                        x-on:keydown.escape="editingCurrency = false; $nextTick(() => $refs.menuButton.focus())"
                         class="w-24 min-w-0 rounded-lg border border-gray-300 px-2 py-1 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
                     <x-button.primary size="compact">
                         Guardar
@@ -146,6 +147,7 @@
                     <label for="budget-input" class="sr-only">Presupuesto de la lista (vacío lo quita)</label>
                     <input id="budget-input" x-ref="budgetInput" name="budget" type="text" inputmode="decimal"
                         maxlength="11" :value="budget ?? ''" autocomplete="off" :placeholder="'Monto en ' + currency"
+                        x-on:keydown.escape="editingBudget = false; $nextTick(() => $refs.menuButton.focus())"
                         class="w-32 min-w-0 rounded-lg border border-gray-300 min-h-11 px-2 py-1 text-base focus:border-blue-500 focus:outline-2 focus:outline-blue-500 dark:border-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-400">
                     <x-button.primary size="compact">
                         Guardar
@@ -165,7 +167,7 @@
                     class="inline-flex min-h-11 items-center font-medium text-blue-700 underline dark:text-blue-400 focus-visible:outline-2 focus-visible:outline-blue-500">
                     <span x-text="qrOpen ? 'Ocultar QR' : 'Mostrar QR'">Mostrar QR</span>
                 </button>
-                <button type="button" x-show="inMyLists" x-on:click="forgetList()"
+                <button type="button" x-show="inMyLists" x-on:click="leaveList()"
                     class="inline-flex min-h-11 items-center text-gray-500 underline hover:text-blue-700 dark:text-gray-400 dark:hover:text-blue-300 focus-visible:outline-2 focus-visible:outline-blue-500">
                     Quitar de mis listas
                 </button>
@@ -183,24 +185,33 @@
                 </div>
             </div>
 
-            <div x-show="confirmingDelete" style="display:none"
-                class="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm dark:border-red-900 dark:bg-red-950"
-                role="alertdialog" aria-label="Confirmar eliminación de la lista">
-                <p class="mb-2 font-medium text-red-800 dark:text-red-200">
-                    ¿Eliminar esta lista y todos sus ítems? No se puede deshacer.
+            {{-- Sin `aria-modal` (showModal() ya vuelve inerte el resto) y sin `closedby`:
+                 el backdrop no cierra, solo Escape, «Cancelar» o la acción. --}}
+            <dialog id="confirm-delete" x-ref="confirmDelete"
+                class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-lg border border-red-200 bg-red-50 p-4 text-sm dark:border-red-900 dark:bg-red-950"
+                role="alertdialog" aria-label="Confirmar eliminación de la lista"
+                aria-describedby="confirm-delete-detail">
+                <p class="mb-1 wrap-break-words text-base font-bold text-red-800 dark:text-red-200"
+                    x-text="'¿Eliminar «' + listName + '»?'">¿Eliminar «{{ $list->name }}»?</p>
+                <p id="confirm-delete-detail" class="mb-4 text-red-800 dark:text-red-200" x-text="deleteDetail">
+                    Se borrará la lista con todos sus ítems. No se puede deshacer.
                 </p>
-                <div class="flex gap-2">
+                <p id="confirm-delete-error" role="status" x-show="error" x-cloak x-text="error" style="display:none"
+                    class="mb-4 font-semibold text-red-700 dark:text-red-300"></p>
+                <div class="flex flex-col gap-2 sm:grid sm:grid-cols-2">
                     <form x-on:submit.prevent="deleteList()">
-                        <button type="submit" class="min-h-11 rounded-lg bg-red-600 px-3 font-semibold text-white">
+                        <button type="submit" x-bind:disabled="deleting"
+                            class="min-h-11 w-full rounded-lg bg-red-600 px-3 font-semibold text-white disabled:opacity-60"
+                            x-text="deleting ? 'Eliminando…' : 'Sí, eliminar'">
                             Sí, eliminar
                         </button>
                     </form>
-                    <x-button.cancel tone="plain" x-ref="cancelDelete"
-                        x-on:click="confirmingDelete = false; $nextTick(() => $refs.menuButton.focus())">
+                    <x-button.cancel tone="outlined" autofocus class="w-full sm:order-first"
+                        x-on:click="confirmingDelete = false">
                         Cancelar
                     </x-button.cancel>
                 </div>
-            </div>
+            </dialog>
         </header>
 
         <form class="mb-4 space-y-2" x-on:submit.prevent="addItem($event)">
@@ -460,32 +471,38 @@
 
         @if ($items->contains('is_purchased', true))
             <div class="mt-4" x-show="hasPurchased">
-                <button type="button" x-ref="purgeButton"
-                    x-on:click="confirmingPurge = true; $nextTick(() => $refs.cancelPurge.focus())"
+                <button type="button" x-ref="purgeButton" x-on:click="confirmingPurge = true"
                     class="inline-flex min-h-11 items-center text-sm text-gray-500 underline hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 focus-visible:outline-2 focus-visible:outline-blue-500">
                     Limpiar comprados
                 </button>
 
-                <div x-show="confirmingPurge" style="display:none"
-                    class="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800"
-                    role="alertdialog" aria-label="Confirmar limpieza de comprados">
-                    <p class="mb-2 font-medium text-gray-800 dark:text-gray-100">
-                        ¿Quitar todos los ítems ya comprados de la lista?
+                <dialog id="confirm-purge" x-ref="confirmPurge"
+                    class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm dark:border-gray-700 dark:bg-gray-800"
+                    role="alertdialog" aria-label="Confirmar limpieza de comprados"
+                    aria-describedby="confirm-purge-detail">
+                    <p class="mb-1 text-base font-bold text-gray-800 dark:text-gray-100" x-text="purgeTitle">
+                        ¿Quitar los ítems comprados?
                     </p>
-                    <div class="flex gap-2">
+                    <p id="confirm-purge-detail" class="mb-4 text-gray-700 dark:text-gray-300">
+                        Los pendientes se quedan en la lista. No se puede deshacer.
+                    </p>
+                    <p id="confirm-purge-error" role="status" x-show="error" x-cloak x-text="error"
+                        style="display:none" class="mb-4 font-semibold text-red-700 dark:text-red-300"></p>
+                    <div class="flex flex-col gap-2 sm:grid sm:grid-cols-2">
                         <form
                             x-on:submit.prevent="purgePurchased().then(() => { if (!confirmingPurge) $nextTick(() => $refs.newItem.focus()) })">
-                            <button type="submit"
-                                class="min-h-11 rounded-lg bg-gray-800 px-3 font-semibold text-white dark:bg-gray-600">
+                            <button type="submit" x-bind:disabled="purging"
+                                class="min-h-11 w-full rounded-lg bg-gray-800 px-3 font-semibold text-white disabled:opacity-60 dark:bg-gray-600"
+                                x-text="purging ? 'Limpiando…' : 'Sí, limpiar'">
                                 Sí, limpiar
                             </button>
                         </form>
-                        <x-button.cancel tone="plain" x-ref="cancelPurge"
-                            x-on:click="confirmingPurge = false; $nextTick(() => $refs.purgeButton.focus())">
+                        <x-button.cancel tone="outlined" autofocus class="w-full sm:order-first"
+                            x-on:click="confirmingPurge = false">
                             Cancelar
                         </x-button.cancel>
                     </div>
-                </div>
+                </dialog>
             </div>
         @endif
     </div>

@@ -511,3 +511,47 @@ test('Tab order is the same in dark and in light', async ({ browser, request }) 
     expect(orders.dark).toEqual(orders.light);
     expect(new Set(orders.dark).size).toBeGreaterThan(10);
 });
+
+// Open overlays in both schemes: the options menu and each confirmation. A
+// modal <dialog> makes the rest of the page inert, so the whole document is audited.
+
+const OVERLAYS = [
+    {
+        name: 'options menu',
+        panel: '#list-menu',
+        open: async (page) => { await page.click('#list-menu-button'); },
+    },
+    {
+        name: 'delete confirmation',
+        panel: '#confirm-delete',
+        open: async (page) => {
+            await page.click('#list-menu-button');
+            await page.click('#list-menu >> text=Eliminar lista');
+        },
+    },
+    {
+        name: 'purge confirmation',
+        panel: '#confirm-purge',
+        open: async (page) => { await page.click('text=Limpiar comprados'); },
+    },
+];
+
+for (const scheme of ['light', 'dark']) {
+    test.describe(`axe with overlays open in ${scheme}`, () => {
+        test.use({ colorScheme: scheme });
+
+        for (const vp of VIEWPORTS) {
+            for (const overlay of OVERLAYS) {
+                test(`${overlay.name} at ${vp.name}`, async ({ page, request }) => {
+                    await page.setViewportSize({ width: vp.width, height: vp.height });
+                    const slug = await seededList(request);
+                    await openList(page, slug);
+
+                    await overlay.open(page);
+                    await expect(page.locator(overlay.panel)).toBeVisible();
+                    await expectNoViolations(page);
+                });
+            }
+        }
+    });
+}

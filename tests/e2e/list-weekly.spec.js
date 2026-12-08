@@ -335,7 +335,8 @@ test.describe('duplicar lista', () => {
 
         await chooseDuplicate(page);
 
-        await expect(page.getByText('Creaste demasiadas listas seguidas. Inténtalo de nuevo en 30 min.')).toBeVisible();
+        // Los diálogos repiten `error` (ocultos mientras están cerrados): solo el aviso visible cuenta.
+        await expect(page.getByText('Creaste demasiadas listas seguidas. Inténtalo de nuevo en 30 min.').filter({ visible: true })).toHaveCount(1);
         expect(slugOf(page)).toBe(slug);
     });
 

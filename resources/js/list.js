@@ -1,146 +1,24 @@
 import Alpine from 'alpinejs';
 import sort from '@alpinejs/sort';
-import QRCode from 'qrcode';
 import { throttledListsMessage } from './throttle.js';
+import { compose } from './list/compose.js';
+import { JSON_HEADERS, OFFLINE_MESSAGE, throttledMessage } from './list/messages.js';
+import { MAX_LISTS, readMyLists, writeMyLists, readAuthor, writeAuthor } from './list/storage.js';
+import { orderItems, normalizePriceInput, AMOUNT_FORMAT, toCents, normalize } from './list/items.js';
+import { hasNativePopover, overlaysMixin } from './list/overlays.js';
+import { shareMixin } from './list/share.js';
+import { pollingMixin } from './list/polling.js';
+import { suggestionsMixin } from './list/suggestions.js';
+import { orderingMixin } from './list/ordering.js';
 
-// Shopping list view logic (Alpine component). Reactive rendering uses x-text
-// for every piece of user content (never x-html), and add / edit / mark /
-// delete wait for the API response before touching the view (no optimistic
-// UI). Each edit sends only the fields that change.
-
-const JSON_HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json' };
-
-// Shown when a write fails with no network. Writes need a connection and are
-// never queued for later, so the wording must not promise a retry.
-const OFFLINE_MESSAGE = 'Sin conexión. La acción no se guardó; inténtalo otra vez cuando vuelvas a tener red.';
-
-const throttledMessage = (seconds) => seconds > 0
-    ? `Demasiadas acciones seguidas. Espera ${seconds} s e inténtalo de nuevo.`
-    : 'Demasiadas acciones seguidas. Espera un momento e inténtalo de nuevo.';
-
-// Client-side memory. `myShoppingLists` is shared with the home page: an
-// array of { slug, name }, most-recently-opened first, capped at MAX_LISTS.
-// `myShoppingListAuthor` is the "who is adding" name proposed when creating
-// items. Every access is wrapped: storage can be disabled or full.
-const MY_LISTS_KEY = 'myShoppingLists';
-const AUTHOR_KEY = 'myShoppingListAuthor';
-const MAX_LISTS = 20;
-
-function isValidEntry(entry) {
-    return (
-        entry !== null &&
-        typeof entry === 'object' &&
-        typeof entry.slug === 'string' &&
-        /^[A-Za-z0-9_-]+$/.test(entry.slug) &&
-        typeof entry.name === 'string'
-    );
-}
-
-function readMyLists() {
-    try {
-        const parsed = JSON.parse(localStorage.getItem(MY_LISTS_KEY));
-
-        return Array.isArray(parsed) ? parsed.filter(isValidEntry) : [];
-    } catch (e) {
-        return [];
-    }
-}
-
-function writeMyLists(entries) {
-    try {
-        localStorage.setItem(MY_LISTS_KEY, JSON.stringify(entries));
-    } catch (e) {
-        // storage unavailable: the directory link is a convenience, not core
-    }
-}
-
-function readAuthor() {
-    try {
-        return localStorage.getItem(AUTHOR_KEY) || '';
-    } catch (e) {
-        return '';
-    }
-}
-
-function writeAuthor(name) {
-    try {
-        localStorage.setItem(AUTHOR_KEY, name);
-    } catch (e) {
-        // ignore: proposing the name again next time is best-effort
-    }
-}
-
-const MOVE_DEBOUNCE_MS = 400;
-const MIN_SUGGEST_CHARS = 2;
-const MAX_SUGGESTIONS = 5;
-
-// Comparison key for names: no case and no accents, so "Café" and "cafe" are
-// the same name.
-function nameKey(text) {
-    return (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-}
-// Same gap the server leaves between positions.
-const POSITION_STEP = 1024;
-
-// Not purchased first, then purchased; within each group by the server's
-// manual position, with id as the tie-breaker the server also uses.
-function orderItems(items) {
-    return [...items].sort((a, b) => {
-        if (a.is_purchased !== b.is_purchased) {
-            return a.is_purchased ? 1 : -1;
-        }
-
-        return a.position - b.position || a.id - b.id;
-    });
-}
-
-// Empty (or separator-only) means "no price"; anything else gets the comma
-// turned into the dot the column expects. Validity itself stays the server's
-// call (the Form Request is the boundary of trust): this is only the courtesy
-// normalization, so a bad value still travels and still gets rejected with the
-// real validation message.
-function normalizePriceInput(value) {
-    const trimmed = (value ?? '').trim();
-
-    if (!trimmed || /^[.,]+$/.test(trimmed)) {
-        return null;
-    }
-
-    return trimmed.replace(/,/g, '.');
-}
-
-// Amounts always read the same way regardless of the browser locale: comma as
-// decimal separator, two decimals (the format the app shows everywhere).
-const AMOUNT_FORMAT = new Intl.NumberFormat('es', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-});
-
-// Whole cents, because 0.1 + 0.2 !== 0.3 in IEEE-754: adding in integers keeps
-// the rounding to a single division at the end. An absent price adds nothing.
-function toCents(value) {
-    if (value === null || value === undefined || value === '') {
-        return 0;
-    }
-
-    const amount = Number.parseFloat(value);
-
-    return Number.isFinite(amount) ? Math.round(amount * 100) : 0;
-}
-
-function normalize(item) {
-    return {
-        ...item,
-        editing: false,
-        draftName: item.name,
-        draftQuantity: item.quantity ?? '',
-        editingPrice: false,
-        draftPrice: item.price ?? '',
-    };
-}
+// Lógica de la vista de lista (componente de Alpine). Todo contenido del
+// usuario se pinta con x-text (nunca x-html); añadir, editar, marcar y borrar
+// esperan la respuesta de la API antes de tocar la vista (sin UI optimista) y
+// cada edición envía solo los campos que cambian. Los fragmentos por tema
+// viven en `list/` y se unen al final del objeto con `compose()`.
 
 document.addEventListener('alpine:init', () => {
-    Alpine.data('listApp', () => ({
+    Alpine.data('listApp', () => compose({
         slug: '',
         version: 0,
         listName: '',
@@ -161,7 +39,10 @@ document.addEventListener('alpine:init', () => {
         editingBudget: false,
         budget: null,
         confirmingDelete: false,
+        deleting: false,
+        purging: false,
         menuOpen: false,
+        menuWasOpen: null,
         confirmingPurge: false,
         author: '',
         inMyLists: true,
@@ -189,57 +70,9 @@ document.addEventListener('alpine:init', () => {
             window.addEventListener('online', () => this.goOnline());
             window.addEventListener('offline', () => { this.offline = true; });
             this.initMenuSync();
+            this.initDeleteDialogSync();
+            this.initPurgeDialogSync();
             this.load();
-        },
-
-        // The popover closes natively (Escape, light dismiss) without Alpine
-        // ever seeing it, while Alpine's state must drive show/hidePopover.
-        // Both directions share one flag so a state change can never re-enter
-        // as an effect and come back as an event (or the other way around).
-        initMenuSync() {
-            const menu = this.$el.querySelector('#list-menu');
-            let syncing = false;
-
-            menu.addEventListener('toggle', () => {
-                if (syncing) return;
-                syncing = true;
-                const open = menu.matches(':popover-open');
-                this.menuOpen = open;
-                // Hand focus back to the button only when it ended up
-                // inside the panel or nowhere; never steal it from elsewhere.
-                if (!open && (menu.contains(document.activeElement) || document.activeElement === document.body)) {
-                    this.$refs.menuButton.focus();
-                }
-                syncing = false;
-            });
-
-            this.$watch('menuOpen', (open) => {
-                if (syncing) return;
-                syncing = true;
-                if (open !== menu.matches(':popover-open')) {
-                    if (open) {
-                        menu.showPopover();
-                    } else {
-                        menu.hidePopover();
-                    }
-                }
-                syncing = false;
-            });
-        },
-
-        // Back online: the last known list stayed on screen; pull the real
-        // state right away instead of waiting for the next poll tick.
-        goOnline() {
-            this.offline = false;
-
-            if (this.error === OFFLINE_MESSAGE) {
-                this.error = '';
-            }
-
-            if (!this.pollStopped) {
-                clearTimeout(this.pollTimer);
-                this.poll();
-            }
         },
 
         // Message for a failed write: keep the server's own error, but name a
@@ -267,259 +100,15 @@ document.addEventListener('alpine:init', () => {
             this.inMyLists = false;
         },
 
+        // Quitar a petición del usuario: la lista sigue existiendo, así que
+        // se vuelve al home en vez de dejarlo en una vista que ya no recuerda.
+        leaveList() {
+            this.forgetList();
+            window.location.assign('/');
+        },
+
         saveAuthor() {
             writeAuthor(this.author.trim());
-        },
-
-        // Native share sheet on mobile; on a browser without it, copy to the
-        // clipboard; with neither, show the URL to copy by hand. All
-        // client-side — no API call, works offline.
-        async shareList() {
-            const url = window.location.href;
-            clearTimeout(this.shareNoticeTimer);
-            this.shareNotice = '';
-            this.shareUrl = '';
-
-            if (navigator.share) {
-                try {
-                    await navigator.share({ title: this.listName, url });
-                } catch (e) {
-                    // cancelled sheet (AbortError) or a share that fell through:
-                    // nothing useful to tell the user
-                }
-
-                return;
-            }
-
-            try {
-                await navigator.clipboard.writeText(url);
-                this.shareNotice = 'Enlace copiado. Pégalo donde quieras compartirlo.';
-                // Auto-dismiss: an unclosed "copied" confirmation would otherwise sit on
-                // screen through later, unrelated actions and push the list down.
-                this.shareNoticeTimer = setTimeout(() => { this.shareNotice = ''; }, 5000);
-            } catch (e) {
-                this.shareUrl = url; // last resort: let them select and copy it
-            }
-        },
-
-        // QR of the list's absolute URL, generated in the client with the
-        // `qrcode` library (browser build) on a <canvas> — no API call, works
-        // offline. Shown so another phone can scan it instead of typing the
-        // slug. Same client-side boundary as shareList().
-        renderQr() {
-            const canvas = this.$refs.qrCanvas;
-
-            if (!canvas) {
-                return;
-            }
-
-            const url = `${window.location.origin}/l/${this.slug}`;
-
-            canvas.dataset.qrEncoded = url;
-            // How many times the code has been drawn; lets an e2e test tell a
-            // regeneration from a code that was simply already on screen (the
-            // pixels are identical when only the name changed).
-            canvas.dataset.qrRenders = String((Number(canvas.dataset.qrRenders) || 0) + 1);
-
-            QRCode.toCanvas(canvas, url, {
-                errorCorrectionLevel: 'M',
-                margin: 4,
-                scale: 6,
-            }).catch(() => {
-                // URL too long to encode: leave the container empty rather than
-                // show a broken code
-            });
-        },
-
-        toggleQr() {
-            this.qrOpen = !this.qrOpen;
-
-            if (this.qrOpen) {
-                this.$nextTick(() => this.renderQr());
-            }
-        },
-
-        // Plain-text copy of the list, in the order the view shows it. Prices
-        // go bare (the symbol only rides on the total) and use the same
-        // formatter as the screen so both always agree.
-        exportText() {
-            const oneLine = (value) => String(value).replace(/\s*[\r\n]+\s*/g, ' ');
-            const lines = [oneLine(this.listName)];
-
-            for (const item of orderItems(this.items)) {
-                let line = `- [${item.is_purchased ? 'x' : ' '}] ${oneLine(item.name)}`;
-                if (item.quantity != null && item.quantity !== '') {
-                    line += ` (${oneLine(item.quantity)})`;
-                }
-                if (item.price != null) {
-                    line += ` — ${this.formatPrice(item.price)}`;
-                }
-                lines.push(line);
-            }
-
-            if (this.hasPendingPrice) {
-                lines.push(`Total pendiente: ${this.currency} ${this.formattedPendingTotal}`);
-            }
-
-            return lines.join('\n');
-        },
-
-        // Clipboard first; when the browser refuses (or has none), show the
-        // text in a readonly field, already selected, to copy by hand.
-        async copyAsText() {
-            const text = this.exportText();
-            clearTimeout(this.exportNoticeTimer);
-            this.exportNotice = '';
-            this.exportFallback = '';
-
-            try {
-                await navigator.clipboard.writeText(text);
-                this.exportNotice = 'Lista copiada. Pégala donde quieras compartirla.';
-                this.exportNoticeTimer = setTimeout(() => { this.exportNotice = ''; }, 5000);
-            } catch (e) {
-                this.exportFallback = text;
-                this.$nextTick(() => this.$refs.exportFallback?.select());
-            }
-        },
-
-        // --- Cross-device sync by polling ---
-
-        startPolling() {
-            this.pollStopped = false;
-            this.visibilityHandler = () => this.onVisibilityChange();
-            document.addEventListener('visibilitychange', this.visibilityHandler);
-            this.schedulePoll();
-        },
-
-        stopPolling() {
-            this.pollStopped = true;
-            clearTimeout(this.pollTimer);
-            this.pollTimer = null;
-            document.removeEventListener('visibilitychange', this.visibilityHandler);
-        },
-
-        schedulePoll() {
-            if (this.pollStopped || document.hidden) {
-                return;
-            }
-
-            // 3-4 s cadence; the jitter spreads out several open tabs.
-            this.pollTimer = setTimeout(() => this.poll(), 3000 + Math.random() * 1000);
-        },
-
-        onVisibilityChange() {
-            clearTimeout(this.pollTimer);
-            this.pollTimer = null;
-
-            // Hidden: stop. Visible again: sync right away, then resume.
-            if (!document.hidden && !this.pollStopped) {
-                this.poll();
-            }
-        },
-
-        async poll() {
-            this.pollTimer = null;
-
-            if (document.hidden || this.pollStopped) {
-                return;
-            }
-
-            await this.syncOnce();
-            this.schedulePoll();
-        },
-
-        async syncOnce() {
-            let data;
-
-            try {
-                data = await this.request(`/api/lists/${this.slug}/items?cursor=${this.version}`);
-            } catch (e) {
-                if (e.status === 404) {
-                    // Deleted from another device; the server can't tell us
-                    // that directly, the open client infers it.
-                    this.stopPolling();
-                    this.forgetList();
-                    this.error = 'Esta lista ya no existe.';
-                }
-
-                return; // a network blip keeps the last known list visible
-            }
-
-            const removed = new Set(data.deleted_ids);
-            const merged = this.items.filter((item) => !removed.has(item.id));
-
-            data.items.forEach((raw) => {
-                const incoming = normalize(raw);
-
-                if (this.movingIds.has(incoming.id)) {
-                    const local = merged.find((item) => item.id === incoming.id);
-
-                    if (local) {
-                        incoming.position = local.position;
-                    }
-                }
-                const index = merged.findIndex((item) => item.id === incoming.id);
-
-                if (index === -1) {
-                    merged.push(incoming);
-
-                    return;
-                }
-
-                // Don't stomp an inline edit the user is still typing. The
-                // name/quantity edit and the price edit each carry their own
-                // flag, so the merge has to preserve both (a price typed from
-                // its chip is lost otherwise: the incoming row wins).
-                const current = merged[index];
-                const editing = current.editing;
-                const editingPrice = current.editingPrice;
-
-                merged.splice(index, 1, (editing || editingPrice)
-                    ? {
-                        ...incoming,
-                        editing,
-                        draftName: editing ? current.draftName : incoming.draftName,
-                        draftQuantity: editing ? current.draftQuantity : incoming.draftQuantity,
-                        editingPrice,
-                        draftPrice: editingPrice ? current.draftPrice : incoming.draftPrice,
-                    }
-                    : incoming);
-            });
-
-            this.items = orderItems(merged);
-            this.version = data.cursor;
-            this.offline = false;
-
-            // List metadata (name + currency) rides along on every sync. The
-            // guard matters: a cached client talking to an older server that
-            // has no `list` block would throw a TypeError here and kill the
-            // poll forever.
-            if (data.list) {
-                const renamed = this.listName !== data.list.name;
-
-                this.listName = data.list.name;
-                this.currency = data.list.currency;
-                this.budget = data.list.budget ?? null;
-
-                // Refresh the stored name only while the list is still in "my
-                // lists": re-running rememberList() on every tick would
-                // resurrect an entry the user just removed.
-                if (renamed && this.inMyLists) {
-                    this.rememberList();
-                }
-
-                // An open QR keeps tracking the list it points at: redraw it
-                // when the list changes underneath it. The slug is immutable,
-                // so a rename redraws the same code — the redraw is the
-                // guarantee that a visible QR is never stale.
-                if (renamed && this.qrOpen) {
-                    this.renderQr();
-                }
-            }
-
-            if (this.error === OFFLINE_MESSAGE) {
-                this.error = ''; // a clean sync means the connection is back
-            }
         },
 
         // A failed offline write already says "Sin conexión" in the error
@@ -533,238 +122,18 @@ document.addEventListener('alpine:init', () => {
             return this.items.some((item) => item.is_purchased);
         },
 
-        // Names the list already holds that contain what is being typed.
-        // Purchased items count (a thing bought last week is what gets added
-        // again), deleted ones are gone from `items`. One entry per name, from
-        // the newest item, and never the text already typed in full.
-        get suggestions() {
-            const typed = nameKey(this.newName);
+        get deleteDetail() {
+            const count = this.items.length;
+            if (count === 0) return 'Se borrará la lista vacía. No se puede deshacer.';
+            if (count === 1) return 'Se borrará su único ítem. No se puede deshacer.';
 
-            if (typed.length < MIN_SUGGEST_CHARS) {
-                return [];
-            }
-
-            const byKey = new Map();
-
-            for (const item of this.items) {
-                const key = nameKey(item.name);
-                const known = byKey.get(key);
-
-                if (key.includes(typed) && key !== typed && (!known || item.id > known.id)) {
-                    byKey.set(key, item);
-                }
-            }
-
-            return [...byKey.entries()]
-                .sort(([a], [b]) => (b.startsWith(typed) - a.startsWith(typed)) || a.localeCompare(b, 'es'))
-                .slice(0, MAX_SUGGESTIONS)
-                .map(([, item]) => item.name);
+            return `Se borrarán sus ${count} ítems. No se puede deshacer.`;
         },
 
-        get showSuggestions() {
-            return this.suggestionsOpen && this.suggestions.length > 0;
-        },
+        get purgeTitle() {
+            const count = this.items.filter((item) => item.is_purchased).length;
 
-        get activeSuggestionId() {
-            return this.showSuggestions && this.activeSuggestion >= 0 ? `suggestion-${this.activeSuggestion}` : null;
-        },
-
-        openSuggestions() {
-            this.suggestionsOpen = true;
-            this.activeSuggestion = -1;
-        },
-
-        closeSuggestions() {
-            this.suggestionsOpen = false;
-            this.activeSuggestion = -1;
-        },
-
-        moveSuggestion(step) {
-            if (!this.showSuggestions) {
-                this.openSuggestions();
-
-                return;
-            }
-
-            // -1 is "none highlighted": the arrows cycle through it, so the
-            // typed text can always be reached again.
-            const next = this.activeSuggestion + step;
-            this.activeSuggestion = next >= this.suggestions.length ? -1 : (next < -1 ? this.suggestions.length - 1 : next);
-        },
-
-        // Enter only picks when a row is highlighted; otherwise the form
-        // submits what was typed.
-        pickActiveSuggestion(event) {
-            if (this.showSuggestions && this.activeSuggestion >= 0) {
-                event.preventDefault();
-                this.pickSuggestion(this.suggestions[this.activeSuggestion]);
-            }
-        },
-
-        // Only the name travels: quantity and price of the old item are not
-        // copied, they belong to that purchase.
-        pickSuggestion(name) {
-            this.newName = name;
-            this.closeSuggestions();
-            this.$refs.newItem.focus();
-        },
-
-        pendingIndex(item) {
-            return this.items.filter((current) => !current.is_purchased).indexOf(item);
-        },
-
-        get pendingCount() {
-            return this.items.filter((item) => !item.is_purchased).length;
-        },
-
-        // Drag-and-drop callback: `position` is the index among the rows, which
-        // equals the index among the pending ones because pending rows come
-        // first; a drop onto the purchased zone is clamped to the last pending
-        // slot.
-        onSort(id, position) {
-            if (this.placeLocally(id, position)) {
-                this.queueMove(id, 0);
-            }
-        },
-
-        // Up/down buttons: each press moves one slot at once, but presses on
-        // the same row travel as a single request with the final destination.
-        moveItem(item, direction) {
-            const pending = this.items.filter((current) => !current.is_purchased);
-            const target = pending.indexOf(item) + direction;
-
-            if (target < 0 || target >= pending.length || !this.placeLocally(item.id, target)) {
-                return;
-            }
-
-            this.queueMove(item.id, MOVE_DEBOUNCE_MS);
-            // Moving the node drops the focus in some browsers; at the end of
-            // the list the button that just got disabled hands it to its twin.
-            this.$nextTick(() => {
-                const row = document.querySelector(`#client-item-list [data-item-id="${item.id}"]`);
-                const button = row && (row.querySelector(`[data-move="${direction}"]:not(:disabled)`)
-                    ?? row.querySelector('[data-move]:not(:disabled)'));
-
-                button?.focus();
-            });
-        },
-
-        // Applies the new order before the server answers: a row that snaps
-        // back while the request is out would feel broken. Returns whether
-        // anything moved.
-        placeLocally(id, index) {
-            const moving = this.items.find((item) => item.id === id);
-            const pending = this.items.filter((item) => !item.is_purchased);
-
-            if (!moving || moving.is_purchased) {
-                return false;
-            }
-
-            const others = pending.filter((item) => item.id !== id);
-            const slot = Math.max(0, Math.min(index, others.length));
-
-            if (pending.indexOf(moving) === slot) {
-                return false;
-            }
-
-            // Provisional position between the new neighbours, so a poll that
-            // lands before the answer cannot sort the row back to its old place.
-            const previous = others[slot - 1];
-            const next = others[slot];
-
-            if (previous && next) {
-                moving.position = Math.floor((previous.position + next.position) / 2);
-            } else if (next) {
-                moving.position = next.position - POSITION_STEP;
-            } else if (previous) {
-                moving.position = previous.position + POSITION_STEP;
-            }
-
-            this.items = orderItems(this.items);
-            this.moveAnnouncement = `${moving.name}: posición ${slot + 1} de ${pending.length}`;
-
-            return true;
-        },
-
-        // One request per row and moment: a new press restarts the row's
-        // timer, and the requests leave one at a time so they cannot arrive
-        // out of order. While a row has a move waiting or in flight, polling
-        // leaves its position alone.
-        queueMove(id, delay) {
-            this.movingIds.add(id);
-            clearTimeout(this.moveTimers[id]);
-            this.moveTimers[id] = setTimeout(() => {
-                delete this.moveTimers[id];
-                this.moveQueue.push(id);
-                this.drainMoves();
-            }, delay);
-        },
-
-        async drainMoves() {
-            if (this.draining) {
-                return;
-            }
-
-            this.draining = true;
-
-            while (this.moveQueue.length > 0) {
-                const id = this.moveQueue.shift();
-                const pending = this.items.filter((item) => !item.is_purchased);
-                const moving = pending.find((item) => item.id === id);
-
-                if (!moving) {
-                    this.movingIds.delete(id);
-
-                    continue;
-                }
-
-                const next = pending[pending.indexOf(moving) + 1];
-
-                try {
-                    const updated = await this.request(`/api/lists/${this.slug}/items/${id}/position`, {
-                        method: 'PATCH',
-                        body: JSON.stringify({ before_id: next ? next.id : null }),
-                    });
-                    moving.position = updated.position;
-                    this.error = '';
-
-                    if (!(id in this.moveTimers)) {
-                        this.movingIds.delete(id);
-                    }
-                } catch (e) {
-                    this.abandonMoves();
-                    await this.resync();
-
-                    // An item gone elsewhere is not an error for whoever moved it.
-                    if (e.status !== 404) {
-                        this.error = this.writeError(e, 'No se pudo mover el ítem.');
-                    }
-                }
-            }
-
-            this.draining = false;
-
-            if (this.movingIds.size === 0) {
-                await this.syncOnce(); // brings the rows a renumbering shifted
-            }
-        },
-
-        abandonMoves() {
-            Object.values(this.moveTimers).forEach(clearTimeout);
-            this.moveTimers = {};
-            this.moveQueue = [];
-            this.movingIds.clear();
-        },
-
-        // Back to the server's order after a failed move.
-        async resync() {
-            try {
-                const data = await this.request(`/api/lists/${this.slug}`);
-                this.version = data.version;
-                this.items = orderItems(data.items.map(normalize));
-            } catch (e) {
-                // the next poll deals with a deleted list or a network blip
-            }
+            return count === 1 ? '¿Quitar 1 ítem comprado?' : `¿Quitar ${count} ítems comprados?`;
         },
 
         // The total is derived, never stored: it is recomputed from the items
@@ -1227,11 +596,14 @@ document.addEventListener('alpine:init', () => {
         },
 
         async deleteList() {
+            if (this.deleting) return;
+            this.deleting = true;
             try {
                 await this.request(`/api/lists/${this.slug}`, { method: 'DELETE' });
                 window.location.assign('/');
             } catch (e) {
                 this.error = this.writeError(e, 'No se pudo eliminar la lista.');
+                this.deleting = false;
             }
         },
 
@@ -1307,6 +679,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         async purgePurchased() {
+            if (this.purging) return;
+            this.purging = true;
             try {
                 const data = await this.request(`/api/lists/${this.slug}/items/purge-purchased`, {
                     method: 'POST',
@@ -1317,26 +691,26 @@ document.addEventListener('alpine:init', () => {
                 this.error = '';
             } catch (e) {
                 this.error = this.writeError(e, 'No se pudo limpiar los comprados.');
+            } finally {
+                this.purging = false;
             }
         },
-    }));
+    }, overlaysMixin(), shareMixin(), pollingMixin(), suggestionsMixin(), orderingMixin()));
 });
 
 Alpine.plugin(sort);
 
 window.Alpine = Alpine;
 
-// Feature-detect before loading: browsers with native popover support (the
-// common path) never fetch the polyfill chunk. Alpine starts only after the
-// promise resolves, because Alpine's handlers call showPopover()/hidePopover().
-const popoverPolyfillReady =
-    'popover' in HTMLElement.prototype
-        ? Promise.resolve()
-        : import('@oddbird/popover-polyfill');
+// Solo los navegadores sin `popover` descargan el chunk del polyfill. Alpine
+// arranca cuando la promesa termina, porque sus handlers llaman a
+// showPopover()/hidePopover(); si el chunk falla la app arranca igual (el menú
+// queda cerrado en ese navegador antiguo).
+const popoverPolyfillReady = hasNativePopover ? Promise.resolve() : import('@oddbird/popover-polyfill');
 
 // Deferred so page-specific modules loaded after this one (e.g. home.js,
 // rendered via @yield('scripts') at the bottom of layout.blade.php) get a
 // chance to register their own Alpine.data() components on 'alpine:init'
 // before Alpine.start() fires that event. Module scripts all finish running
 // before 'DOMContentLoaded', so this still starts Alpine as soon as possible.
-document.addEventListener('DOMContentLoaded', () => popoverPolyfillReady.then(() => Alpine.start()));
+document.addEventListener('DOMContentLoaded', () => popoverPolyfillReady.catch(() => { }).then(() => Alpine.start()));

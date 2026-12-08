@@ -1,3 +1,7 @@
+/* Las reglas del polyfill de popover (capa inyectada por él) deben quedar por
+   debajo de las utilidades de Tailwind: se declara primero la capa. */
+@layer popover-polyfill;
+
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -38,22 +42,30 @@ button:disabled {
     }
 }
 
-/* Abajo del botón (`top:100%` del contenedor `relative`) y anclado a la
-   derecha. No `position:fixed`: el light dismiss solo actúa sobre elementos
-   dentro del árbol, y un popover fijo nunca queda "fuera" para el
-   navegador. `inset` y `margin` completos pisan el `inset:0; margin:auto`
-   que el polyfill inyecta en su capa: una capa siempre pierde contra CSS
-   sin capa. */
+/* Base sin Anchor Positioning. Con popover nativo el panel vive en la capa
+   superior y su bloque contenedor es el viewport, no el `div.relative`: ahí
+   `list.js` fija `--menu-top` y `--menu-right` al abrir. Con el
+   polyfill no hay capa superior y el panel sí cuelga del `div.relative`: sin
+   las variables rige el `top:100%` por defecto. `inset` y `margin` completos pisan el
+   `inset:0; margin:auto` del navegador y del polyfill: una capa siempre
+   pierde contra CSS sin capa. */
 #list-menu:where(:popover-open, .\:popover-open) {
     display: block;
     position: absolute;
-    inset: 100% 0 auto auto;
-    margin: 0.25rem 0 0;
+    inset: var(--menu-top, 100%) var(--menu-right, 0) auto auto;
+    margin: var(--menu-margin, 0.25rem 0 0);
 }
 
-/* El ancla mejora la colocación si falta espacio debajo o junto a un borde.
-   El posicionamiento base (absolute/right-0/mt-1) sigue vigente fuera de
-   este bloque para navegadores sin Anchor Positioning. */
+/* Cota de alto (`--menu-max` la fija `list.js` al abrir) y scroll interno. */
+#list-menu {
+    max-height: var(--menu-max, 80dvh);
+    overflow-y: auto;
+}
+
+/* Con ancla, el navegador coloca el panel: debajo del botón y alineado a su
+   borde derecho; si no cabe, lo pasa arriba. `position-try-order` elige el
+   lado con más alto; `list.js` acota el panel a ese espacio con `--menu-max`
+   y el scroll interno hace alcanzables todos los ítems. */
 @supports (anchor-name: --a) {
     #list-menu-button {
         anchor-name: --list-menu-button;
@@ -61,21 +73,88 @@ button:disabled {
 
     #list-menu:where(:popover-open, .\:popover-open) {
         inset: auto;
+        margin: 0;
         position-anchor: --list-menu-button;
-        position-area: block-end span-inline-end;
-        position-try-fallbacks: flip-block, flip-inline;
+        position-area: block-end span-inline-start;
+        position-try: most-block-size flip-block;
     }
-}
-
-/* La cota y el scroll interno también aplican en navegadores sin Anchor
-   Positioning: si no cabe por completo en el viewport, los ítems siguen
-   siendo alcanzables sin que el panel crezca fuera de la pantalla. */
-#list-menu {
-    max-height: 80dvh;
-    overflow-y: auto;
 }
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* Fondo del diálogo modal de las confirmaciones: oscurece la página inerte. */
+dialog::backdrop {
+    /* El backdrop no es un contenedor de scroll: sin overflow no respeta
+       overscroll-behavior y el gesto sobre él desplazaría la página. */
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+/* Evita que el scroll dentro del modal se encadene a la página inerte, sin
+   tocar overflow de html/body. */
+dialog:modal {
+    overscroll-behavior: contain;
+}
+
+/* Estado cerrado de los diálogos y su fondo: `display` y `overlay` entran en
+   la transición (con `allow-discrete`) para que la salida se anime mientras el
+   navegador lo soporte; donde no, el cierre es instantáneo. `allow-discrete`
+   va en declaración aparte: dentro del shorthand, un navegador viejo
+   descartaría toda la transición. */
+dialog {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+
+dialog::backdrop {
+    transition-property: background-color, display, overlay;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+    background-color: rgb(0 0 0 / 0);
+}
+
+dialog[open] {
+    opacity: 1;
+    transform: none;
+
+    @starting-style {
+        opacity: 0;
+    }
+}
+
+dialog[open]::backdrop {
+    background-color: rgb(0 0 0 / 0.5);
+
+    @starting-style {
+        background-color: rgb(0 0 0 / 0);
+    }
+}
+
+/* Con movimiento normal el diálogo además escala al entrar y salir; con
+   movimiento reducido queda solo un fundido de opacidad corto. */
+@media (prefers-reduced-motion: no-preference) {
+    dialog {
+        transform: scale(0.96);
+    }
+
+    dialog[open] {
+        @starting-style {
+            transform: scale(0.96);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    dialog,
+    dialog::backdrop {
+        transition-duration: 100ms;
+    }
 }
