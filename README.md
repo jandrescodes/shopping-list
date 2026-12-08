@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🛒 Lista de compras familiar
+<img src="docs/images/icon.png" alt="Lista de compras familiar" width="96">
+
+# Lista de compras familiar
 
 **PWA de listas de compras compartidas en familia, sin cuentas de usuario.**
 

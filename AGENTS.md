@@ -113,6 +113,9 @@ correr en el hosting compartido Premium de Hostinger. Sin cuentas de usuario: el
   y `/build/*` (`isCacheable`); subir `CACHE_VERSION` al cambiar el shell, porque
   no revalida. `myShoppingLists` (localStorage) se valida con `isValidEntry` en
   `home.js` y `list/storage.js`: array de `{slug, name}` con `slug` `[A-Za-z0-9_-]+`.
+  Los iconos viven en `public/icons/` (el `maskable` va en un archivo aparte, con
+  margen de seguridad, y nunca como `any maskable`; `logo.svg` es el de la barra
+  de marca); el icono del README, en `docs/images/`.
 - `resources/views/errors/` (`404` y `503` sobre `errors/layout`; `500`
   standalone): páginas de error web en español; el 404 es idéntico exista o no
   la lista. El `500` no usa el layout ni `@vite` para renderizar aunque el

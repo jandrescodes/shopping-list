@@ -147,6 +147,24 @@ Sin feature en curso.
 Por orden de valor. Todas caben en el hosting compartido sin colas ni procesos
 persistentes.
 
+- **Nombre del proyecto** — decidirlo primero: condiciona el `name` del manifest
+  PWA, los iconos, el título de la app, el README y el repo. Criterio: corto,
+  fácil de decir en voz alta (se comparte por WhatsApp) y sin chocar con apps
+  conocidas. Renombrar el repo no rompe el deploy (es por SSH y `rsync`), pero
+  sí los enlaces viejos. El icono y el logo actuales son independientes del
+  nombre.
+- **Imagen social del repo y README profesional** — icono y logo ya hechos;
+  falta la imagen social (1280×640), insignias de CI y licencia, capturas en
+  claro y oscuro, solo las funciones que existen y la tabla de comandos con
+  pnpm. El nombre del proyecto puede cambiar los textos.
+- **Validaciones de formularios** — auditar dónde falta un aviso en línea
+  (renombrar, moneda, presupuesto): el servidor ya valida con Form Requests y la
+  home avisa con el nombre vacío. Solo merece spec si la auditoría encuentra
+  huecos reales.
+- **Versión del próximo release** — `[Sin publicar]` trae el logo nuevo y el
+  tooling (pnpm y `concurrently`): 1.9.0. El job `deploy` con pnpm se estrena
+  en ese release.
+
 Descartado a propósito (no recomendado para una lista familiar en hosting
 compartido): categorías de ítems, historial de compras, notificaciones push y
 migración a WebSockets/Reverb (chocan con la constitución y con el hosting).

@@ -9,6 +9,9 @@ y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Cambiado
 
+- **Logo nuevo.** Una casa hecha de renglones de lista, en los iconos de la
+  PWA, el favicon, el `apple-touch-icon` y la barra de marca. El icono
+  `maskable` es un archivo aparte. `CACHE_VERSION` sube a `v8`.
 - **pnpm.** El front pasa de npm a pnpm 12.26.0: `packageManager` fija la
   versión y `pnpm-lock.yaml` reemplaza a `package-lock.json`. El CI, el deploy
   y los tests de navegador usan pnpm. Las dependencias siguen con versión
