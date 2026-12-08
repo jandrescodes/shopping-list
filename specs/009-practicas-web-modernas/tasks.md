@@ -15,8 +15,8 @@ y una línea "Done when:" verificable. Derivadas de `plan.md`; los RF salen de
   elemento nuevo lleva su propio `id` o clase semántica, nunca una clase de
   fondo reservada (RF-22).
 - **Sin JS/CSS inline en Blade**: todo estilo de overlays va a
-  `resources/css/app.css`, todo JS a `resources/js/list.js` (RF: NFR vistas
-  delgadas).
+  `resources/css/app.css`, todo JS a `resources/js/list.js` (requisito no
+  funcional «vistas delgadas»).
 - **Alpine sigue como fuente de verdad**: `menuOpen`, `confirmingDelete`,
   `confirmingPurge` no se renombran ni se eliminan.
 - Las mutaciones de las tareas se revierten tras comprobar que el test
@@ -29,6 +29,8 @@ y una línea "Done when:" verificable. Derivadas de `plan.md`; los RF salen de
       anotar los conteos.
       Done when: los cuatro pasan y los conteos quedan registrados en esta
       tarea (Pest: 292 esperado; Playwright: el real de la corrida).
+      Registro (2026-12-07): Pest 292; Playwright 172 con los 6 e2e de T7
+      (166 antes de la spec); Pint y Larastan sin errores.
 
 ## Menú nativo
 
@@ -54,7 +56,9 @@ resources/views/list.blade.php` da 0 en el bloque del menú, el menú se
 - [x] T3. Sincronización y foco del menú en `list.js`: listeners `toggle`
       del popover → `menuOpen` y devolución de foco a
       `#list-menu-button` cuando el foco quedó dentro del panel o en `body`,
-      con guarda anti-reentrancia alrededor de ambos sentidos del sync.
+      comparando con el estado real del popover antes de actuar en ambos
+      sentidos del sync, y cerrar con el botón leyendo ese estado en
+      `pointerdown` (el light dismiss cierra antes del `click`).
       (RF-2, RF-3, RF-4)
       Done when: `list-weekly.spec.js` (teclado/Escape, L369-397) pasa sin
       editarse y un e2e de light dismiss cierra el menú con
@@ -64,37 +68,44 @@ resources/views/list.blade.php` da 0 en el bloque del menú, el menú se
       `@supports not selector(:popover-open) { [popover]:not(.\:popover-open)
 { display: none } }` y selectors de estado abierto con
       `:where(:popover-open, .\:popover-open)`. (RF-18)
-      Done when: el CSS compilado contiene ambas reglas y con el polyfill
-      desactivado (feature-detect a falso en un test) el panel no parpadea
-      visible antes de abrirse.
+      Done when: el CSS compilado contiene ambas reglas (inspección de texto
+      en el e2e: en Chromium la regla `@supports not` nunca aplica) y, con
+      el feature-detect forzado a falso, el e2e comprueba que se pide el
+      chunk del polyfill y que el panel sigue oculto hasta abrirse; la ruta
+      nativa no pide ese chunk.
 
 - [x] T5. Posicionamiento por ancla: `anchor-name` en el botón,
-      `position-anchor` + `position-area: block-end span-inline-end` +
-      `position-try-fallbacks: flip-block` en el panel, todo dentro de
-      `@supports (anchor-name: --a)`; la base `absolute right-0 mt-1` queda
-      fuera del `@supports`. (RF-5, RF-19)
+      `position-anchor` + `position-area: block-end span-inline-start` +
+      `position-try: most-block-size flip-block` en el panel, todo dentro de
+      `@supports (anchor-name: --a)`; la base (debajo del botón, a la derecha)
+      queda fuera del `@supports`: con popover nativo `list.js` fija
+      `--menu-top`/`--menu-right` al abrir, porque el panel vive en la capa
+      superior. (RF-5, RF-19)
       Done when: el CSS compilado tiene las reglas de ancla dentro del
-      `@supports` y la base fuera; el e2e de viewport corto (T7) ve el panel
-      completo.
+      `@supports` y la base fuera; el e2e de geometría real (375×667,
+      375×500, 667×375, 1280×800) ve el panel completo alineado al botón y
+      un e2e sin ancla lo coloca bajo el botón.
 
-- [x] T6. Cota de altura sin dependencia de anchor: `max-height` en `dvh` +
-      `overflow-y: auto` en `#list-menu`, **fuera** de cualquier
-      `@supports`. (RF-6, RF-7, RF-19)
+- [x] T6. Cota de altura sin dependencia de anchor: `max-height:
+var(--menu-max, 80dvh)` + `overflow-y: auto` en `#list-menu`, **fuera**
+      de cualquier `@supports`; `list.js` fija `--menu-max` al abrir con el
+      espacio del lado elegido. (RF-6, RF-7, RF-19)
       Done when: `grep -B5 "max-height" resources/css/app.css` confirma que
       la cota no está dentro de un bloque `@supports` y el e2e de viewport
       corto pasa.
 
 - [x] T7. e2e del menú: nuevo `tests/e2e/list-overlays.spec.js` con apertura
       por click + `aria-expanded`, light dismiss, Escape con devolución de
-      foco, y menú completo dentro del viewport a 375×500 (panel visible y
-      todos los ítems con `boundingBox` dentro o alcanzables con scroll
-      interno). (RF-1, RF-2, RF-3, RF-4, RF-5, RF-6, RF-7)
-      Done when: el spec nuevo pasa, y la mutación de quitar la cota de
-      `max-height` (T6) lo hace fallar (mutación revertida después).
+      foco, cierre con el botón (ratón y táctil), capa superior y menú completo
+      dentro del viewport con la geometría real (panel visible y todos los
+      ítems con `boundingBox` dentro o alcanzables con scroll interno).
+      (RF-1, RF-2, RF-3, RF-4, RF-5, RF-6, RF-7)
+      Done when: el spec nuevo pasa, y la mutación de quitar `--menu-max`
+      (T6) lo hace fallar (mutación revertida después).
 
 ## Confirmaciones modales
 
-- [ ] T8. Confirmación de eliminar → `<dialog>`: convertir el `div` de
+- [x] T8. Confirmación de eliminar → `<dialog>`: convertir el `div` de
       `list.blade.php:186` en `<dialog id="confirm-delete"
 role="alertdialog" aria-label=…>` sin `aria-modal`, con `autofocus` en
       «Cancelar», apertura con `showModal()` desde el watcher de
@@ -105,7 +116,7 @@ role="alertdialog" aria-label=…>` sin `aria-modal`, con `autofocus` en
       `grep -c 'role="alertdialog"' resources/views/list.blade.php` sigue
       contando los dos (ahora en `<dialog>`).
 
-- [ ] T9. Confirmación de limpiar → `<dialog>`: ídem T8 para el `div` de
+- [x] T9. Confirmación de limpiar → `<dialog>`: ídem T8 para el `div` de
       `list.blade.php:469` (`id="confirm-purge"`), conservando el flujo de
       foco existente tras el éxito (va a `#new-item`, no al invocador).
       (RF-8, RF-9, RF-10, RF-11, RF-12, RF-13, RF-14, RF-15, RF-17)
@@ -113,13 +124,13 @@ role="alertdialog" aria-label=…>` sin `aria-modal`, con `autofocus` en
       foco tras «Sí, limpiar» queda en `#new-item` (aserción en el e2e
       nuevo).
 
-- [ ] T10. Exclusión mutua: al pasar `confirmingDelete` o `confirmingPurge`
+- [x] T10. Exclusión mutua: al pasar `confirmingDelete` o `confirmingPurge`
       a `true`, cerrar la otra confirmación si está abierta (incluye el caso
       de fijar estado directamente desde un test). (RF-16)
       Done when: el e2e nuevo abre «Limpiar comprados», luego «Eliminar
       lista» desde el menú, y aserca que solo `#confirm-delete` está `open`.
 
-- [ ] T11. e2e de las confirmaciones (mismo `list-overlays.spec.js`): foco
+- [x] T11. e2e de las confirmaciones (mismo `list-overlays.spec.js`): foco
       inicial en «Cancelar», Escape cierra sin ejecutar la acción y devuelve
       el foco al invocador, clic en el backdrop no cierra, reapertura tras
       Escape con contenido intacto, gesto atrás (`page.goBack()`) cierra sin
@@ -129,7 +140,7 @@ role="alertdialog" aria-label=…>` sin `aria-modal`, con `autofocus` en
       `dark-mode.spec.js:302` pasa **sin editarse** (fija
       `d.confirmingDelete = true` directo).
 
-- [ ] T12. Axe con overlays abiertos: extender el patrón de
+- [x] T12. Axe con overlays abiertos: extender el patrón de
       `dark-mode.spec.js` para auditar el menú y cada confirmación abiertos,
       a 375 y 1280 px, en claro y en oscuro. (RF-20)
       Done when: la corrida de Playwright incluye esas cuatro auditorías en
@@ -137,20 +148,20 @@ role="alertdialog" aria-label=…>` sin `aria-modal`, con `autofocus` en
 
 ## Regresión y cierre técnico
 
-- [ ] T13. Ediciones mínimas de e2e heredados: ajustar solo los specs que
+- [x] T13. Ediciones mínimas de e2e heredados: ajustar solo los specs que
       fallen por el cambio de mecanismo (localización/apertura), sin
       eliminar ni suavizar aserciones. (RF-23)
       Done when: `npx playwright test` completo pasa y `git diff
 tests/e2e/` solo toca specs que localizan o abren menú/confirmaciones,
       con el conteo de `test(` igual al de T0.
 
-- [ ] T14. `CACHE_VERSION` `v6` → `v7` en `public/sw.js` y aserción
+- [x] T14. `CACHE_VERSION` `v6` → `v7` en `public/sw.js` y aserción
       actualizada en `ServiceWorkerTest.php` con la descripción del test.
       (RF-24)
       Done when: `php artisan test --filter=ServiceWorker` pasa y
       `grep "CACHE_VERSION = 'v7'" public/sw.js` coincide.
 
-- [ ] T15. Documentación de la convención: `AGENTS.md` (sección
+- [x] T15. Documentación de la convención: `AGENTS.md` (sección
       Archivos/módulos o Reglas: overlays nativos con `popover`/`dialog`,
       sync Alpine ↔ eventos, polyfill condicional, ids `confirm-delete` y
       `confirm-purge`, clases reservadas vigentes) y `docs/ui-guidelines.md`
@@ -160,23 +171,23 @@ tests/e2e/` solo toca specs que localizan o abren menú/confirmaciones,
       del diff usa una clase de fondo reservada (revisión de
       `git diff`).
 
-- [ ] T16. `CHANGELOG.md`: entrada `[1.8.0]` con la feature.
+- [x] T16. `CHANGELOG.md`: entrada `[1.8.0]` con la feature.
       Done when: el CHANGELOG tiene la entrada con la fecha y lo esencial
       de la feature.
 
 ## Cierre de la feature
 
-- [ ] Suite completa en verde sin cambios pendientes: `php artisan test`,
+- [x] Suite completa en verde sin cambios pendientes: `php artisan test`,
       `npx playwright test`, `vendor/bin/pint --test` y
       `vendor/bin/phpstan analyse`, con los conteos registrados.
-- [ ] Pruebas de mutación del bloque: cota de altura, gateo `@supports` del
-      flip, guarda de sincronización y feature-detect del polyfill — cada
+- [x] Pruebas de mutación del bloque: cota de altura, gateo `@supports` del
+      flip, `--menu-max`/`--menu-top` de `list.js` y feature-detect del polyfill — cada
       uno hace fallar su e2e y queda revertido.
-- [ ] Validación SDD: ejecutar `/sdd:validate` para generar
+- [x] Validación SDD: ejecutar `/sdd:validate` para generar
       `validation.md`, recorrer RF-1 a RF-24 y emitir el veredicto.
-- [ ] `docs/roadmap.md`: mover la feature de «Hecho parcial»/backlog a
+- [x] `docs/roadmap.md`: mover la feature de «Hecho parcial»/backlog a
       «Hecho ✅» con enlace a la carpeta (lo hace `/sdd:validate`).
-- [ ] `AGENTS.md`: actualizar «la próxima feature es `009`» al número
+- [x] `AGENTS.md`: actualizar «la próxima feature es `009`» al número
       siguiente (`010`).
 
 ## Cobertura RF → tarea

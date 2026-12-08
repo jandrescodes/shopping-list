@@ -2,9 +2,8 @@
 
 ## Estado de partida del repo
 
-Release 1.7.0 (spec 008) cerrada. Baseline verificado hoy: **292 Pest en
-verde** (el conteo de Playwright lo registra T0; son 143 `test()` declarados
-en `tests/e2e/`). Contexto que condiciona el plan:
+Release 1.7.1 (spec 008) cerrada. Baseline verificado hoy: **292 Pest en
+verde** (el conteo de Playwright lo registra T0: 166 antes de esta spec). Contexto que condiciona el plan:
 
 - Menú: `list.blade.php:75-121` — contenedor `div.relative` con
   `x-on:click.outside` y `x-on:keydown.escape` escritos a mano, botón
@@ -42,7 +41,7 @@ en `tests/e2e/`). Contexto que condiciona el plan:
 | Archivo                               | Cambio                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `resources/views/list.blade.php`      | `#list-menu` gana `popover="auto"` y pierde `x-show`/`style="display:none"`/los handlers manuales de Escape/click.outside; el botón pasa a abrir/cerrar con `showPopover()`/`hidePopover()`. Los dos `div` de confirmación se convierten en `<dialog>` (conservando `role="alertdialog"` y `aria-label`), abiertos con `showModal()`, con `autofocus` en «Cancelar». |
-| `resources/js/list.js`                | Carga condicional del polyfill antes de `Alpine.start()`; sincronización bidireccional Alpine ↔ eventos nativos (`toggle`, `close`, `cancel`) con guarda anti-reentrancia; exclusión mutua de confirmaciones; foco tras el éxito de «Limpiar comprados».                                                                                                             |
+| `resources/js/list.js`                | Carga condicional del polyfill antes de `Alpine.start()`; sincronización bidireccional Alpine ↔ eventos nativos (`toggle`, `close`, `cancel`) comparando siempre con el estado real del overlay; exclusión mutua de confirmaciones; foco tras el éxito de «Limpiar comprados».                                                                                       |
 | `resources/css/app.css`               | Reglas de `#list-menu` como popover (incluida la ocultación previa al polyfill), posicionamiento por ancla dentro de `@supports`, cota de altura + scroll interno, estilos de `::backdrop` y del diálogo, en `@layer` sin conflicto con la capa `popover-polyfill` que inyecta el polyfill.                                                                          |
 | `package.json` / `package-lock.json`  | `@oddbird/popover-polyfill` **0.7.3** exacta (`npm i --save-exact`), en `dependencies` (es código de cliente que Vite empaqueta, no tooling).                                                                                                                                                                                                                        |
 | `public/sw.js`                        | `CACHE_VERSION` `v6` → `v7`.                                                                                                                                                                                                                                                                                                                                         |
@@ -74,8 +73,9 @@ spec), sincronizada con los eventos nativos.
   (`@supports not selector(:popover-open)` → `[popover]:not(.\:popover-open)
 { display: none }`, la regla que la guía y el README del polyfill declaran
   obligatoria para el hueco hasta que cargue el polyfill).
-- Apertura: `x-on:click` del botón llama a `showPopover()` si `menuOpen` es
-  falso, `hidePopover()` si es true. Cierre nativo: Escape y light dismiss
+- Apertura: `x-on:click` del botón llama a `toggleMenu()`, que decide con el
+  estado real del popover leído en `pointerdown` (el light dismiss cierra en
+  `pointerup`, antes del `click`: leerlo en el `click` reabriría el menú). Cierre nativo: Escape y light dismiss
   disparan `toggle`, que pone `menuOpen = false` y devuelve el foco al
   botón si el foco quedó dentro del panel o en `body` (RF-3; si el foco ya
   está en el botón, no lo mueve — es el caso del test de Escape actual).
@@ -85,10 +85,14 @@ spec), sincronizada con los eventos nativos.
     - Base (todos los navegadores): el `absolute right-0 mt-1` actual dentro
       del contenedor relativo.
     - `@supports (anchor-name: --a)`: `anchor-name: --list-menu-button` en el
-      botón, `position-anchor` + `position-area: block-end span-inline-end`
-      en el panel, `position-try-fallbacks: flip-block` (RF-5). Firefox queda
+      botón, `position-anchor` + `position-area: block-end span-inline-start`
+      en el panel (debajo del botón, alineado a su borde derecho) y
+      `position-try: most-block-size flip-block` (RF-5). Firefox queda
       en la base (RF-19).
-    - Cota: `max-height` en `dvh` + `overflow-y: auto` en el panel, siempre
+    - Cota: `max-height: var(--menu-max, 80dvh)` + `overflow-y: auto` en el
+      panel (`list.js` fija `--menu-max` al abrir: el lado con más espacio con
+      ancla, el de debajo sin ella; `max-height` en `%` o `stretch` no se
+      resuelven contra el área del ancla en Chromium), siempre
       activa (no dentro de `@supports`), de modo que la garantía de RF-6/RF-7
       no depende de anchor (RF-19 la exige también sin soporte). El valor
       exacto se ajusta en implementación y lo fija el e2e de viewport corto.
@@ -118,7 +122,7 @@ limpieza de comprados">`. `role="alertdialog"` es válido en `<dialog>`
   estado directamente desde un test).
 - Foco: el navegador devuelve el foco al invocador al cerrar (RF-13) para
   Escape/«Cancelar»; tras el éxito de «Limpiar comprados» el flujo existente
-  lo lleva a `#new-item` (`list.js:1280` y `list.blade.php:477`) y se
+  lo lleva a `#new-item` (`list.blade.php:477`) y se
   conserva tal cual (Clarificaciones fase 3). Tras el éxito de «Eliminar
   lista» la navegación es externa (la API borra la lista), sin foco que
   devolver.
@@ -127,9 +131,9 @@ limpieza de comprados">`. `role="alertdialog"` es válido en `<dialog>`
 
 ### Sincronización Alpine ↔ nativo (list.js)
 
-Patrón único para los tres overlays, con guarda anti-reentrancia
-(`syncing` boolean o equivalente) para que `estado →show/hide` y
-`evento →estado` no se realimenten:
+Patrón único para los tres overlays. Cada sentido compara con el estado real
+del overlay (`:popover-open` / `open`) antes de actuar, para que
+`estado →show/hide` y `evento →estado` no se realimenten:
 
 1. Cambio de estado por código (click, test que fija estado) → efecto llama
    `showPopover()`/`showModal()` o `hidePopover()`/`close()` si difiere del
@@ -160,12 +164,15 @@ commands (fuera de alcance).
 
 ## Algoritmos no triviales
 
-### Sincronización bidireccional con guarda (RF-2, RF-4, RF-11, RF-16)
+### Sincronización bidireccional idempotente (RF-2, RF-4, RF-11, RF-16)
 
 El mismo overlay puede transicionar por tres vías (código, evento nativo,
-fijo por test). Sin guarda, `showPopover()` → `toggle` → estado → efecto →
-`showPopover()`… La guarda `if (syncing) return` alrededor de ambos
-sentidos convierte el ciclo en idempotente. Casos a probar: apertura por
+fijo por test). Sin comparar, `showPopover()` → `toggle` → estado → efecto →
+`showPopover()`… Una bandera `syncing` no sirve: el `$watch` de Alpine corre
+en una microtarea y `toggle` en una tarea posterior, así que nunca coinciden.
+Lo que corta el ciclo es que el efecto solo llama a `show/hide` si el estado
+real difiere (`open !== menu.matches(':popover-open')`) y que `toggle` lee
+el estado real en vez de invertir el anterior. Casos a probar: apertura por
 click, cierre por light dismiss, cierre por Escape, apertura fijando estado
 desde el test, apertura de una confirmación con la otra abierta.
 
@@ -201,7 +208,7 @@ selector(:popover-open)`. Se quita también el `style="display:none"`
   obligación de la guía («feature detect, never load unconditionally»).
 - **Una sola ranura de posicionamiento nuevo**: `#list-menu` recibe sus
   clases/estilos en `app.css`; ningún elemento nuevo toca clases de fondo
-  reservadas (RF-21) ni ids reservados (RF-20).
+  reservadas (RF-22) ni ids reservados (RF-21).
 - **e2e propio `list-overlays.spec.js`** en vez de repartir por los
   existentes: los RF nuevos son de comportamiento de los overlays, y acotar
   las ediciones de los specs heredados es justamente lo que pide RF-23.
@@ -248,8 +255,8 @@ selector(:popover-open)`. Se quita también el `style="display:none"`
     - Quitar la cota de `max-height` → falla el e2e de viewport corto.
     - Quitar el gateo `@supports` del posicionamiento (o el flip) → falla la
       aserción de posición correspondiente.
-    - Quitar la guarda de sincronización → falla al menos un e2e de cierre
-      por light dismiss/Escape.
+    - Quitar `--menu-max` o `--menu-top` de `list.js` → fallan el e2e de
+      viewport corto (667×375) y el de panel sin ancla.
     - Quitar la carga condicional del polyfill → el test de feature-detect
       (simulado con el soporte nativo forzado a falso o inspeccionando el
       chunk) falla.
@@ -283,9 +290,9 @@ selector(:popover-open)`. Se quita también el `style="display:none"`
 | RF-16 | e2e: exclusión mutua                                                                            |
 | RF-17 | axe + `dark-mode.spec.js:302` existente (locator y estado directo)                              |
 | RF-18 | Feature-detect + chunk condicional (mutación) + regla `@supports not selector(:popover-open)`   |
-| RF-19 | La cota y la base de posicionamiento están fuera de `@supports` (revisión) + mutación           |
-| RF-20 | e2e/Pest existentes que usan los ids reservados; revisión del diff                              |
-| RF-21 | Revisión del diff + axe                                                                         |
-| RF-22 | Correr la suite completa sin eliminar aserciones                                                |
-| RF-23 | `ServiceWorkerTest` (`v7`)                                                                      |
-| RF-24 | Checklist de gates + `npm run build`                                                            |
+| RF-19 | La base (debajo del botón, a la derecha) y la cota fuera de `@supports`; e2e de panel sin ancla |
+| RF-20 | e2e: axe con menú y confirmaciones abiertos (375/1280, claro y oscuro); T12                     |
+| RF-21 | e2e/Pest existentes que usan los ids reservados; revisión del diff                              |
+| RF-22 | Revisión del diff + axe                                                                         |
+| RF-23 | Correr la suite completa sin eliminar aserciones                                                |
+| RF-24 | `ServiceWorkerTest` (`v7`)                                                                      |

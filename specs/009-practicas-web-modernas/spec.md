@@ -1,6 +1,6 @@
 # Spec 009 — Prácticas web modernas en la interfaz
 
-**Estado:** aprobada — fase 2 cerrada, clarify (fase 3) aplicado
+**Estado:** cumplida (1.8.0; tag pendiente)
 
 ## Contexto y objetivo
 
@@ -57,7 +57,7 @@ el área visible de la ventana (la del emulador en los tests).
 
 - RF-1: WHEN the options menu opens, THE SYSTEM shall render it in the browser's top layer, above all page content.
 - RF-2: WHEN the options menu is open, THE SYSTEM shall close it on light dismiss (click or tap outside) and on Escape.
-- RF-3: WHEN the options menu closes, THE SYSTEM shall return focus to `#list-menu-button`.
+- RF-3: WHEN the options menu closes and focus is inside it or on the page body, THE SYSTEM shall return focus to `#list-menu-button`, and shall not take it from any other control.
 - RF-4: THE SYSTEM shall keep `aria-expanded` on `#list-menu-button` reflecting the real state of the menu, whatever mechanism opened or closed it.
 - RF-5: WHEN the options menu opens with less space below the trigger than the panel height, THE SYSTEM shall keep the whole panel above the bottom edge of the viewport by opening it above the trigger where CSS Anchor Positioning is supported.
 - RF-6: IF neither below nor above the trigger there is room for the whole panel, THEN THE SYSTEM shall cap the panel so that it stays within the viewport.
@@ -110,7 +110,8 @@ el área visible de la ventana (la del emulador en los tests).
   coherente (RF-2, RF-4).
 - Clic en el backdrop de una confirmación no la cierra (RF-12): el cierre es
   por Escape, «Cancelar» o la acción afirmativa.
-- iOS Safari sin soporte de popover (anteriores a 18.3): entra el polyfill
+- iOS Safari sin soporte de popover (anteriores a 17; MDN Browser Compat Data
+  8.1.12, `html.global_attributes.popover`): entra el polyfill
   (RF-18); su CSS debe usar el pseudoabierto combinado que la guía exige para
   el polyfill, para no romper el estado abierto.
 - Firefox sin CSS Anchor Positioning: colocación actual y sin corte igual
@@ -142,24 +143,24 @@ el área visible de la ventana (la del emulador en los tests).
 
 ## Criterios de finalización
 
-- [ ] RF-1 a RF-24 verificados con Playwright (apertura/cierre del popover con
+- [x] RF-1 a RF-24 verificados con Playwright (apertura/cierre del popover con
       click, teclado y light dismiss; flip y scroll interno en viewport corto;
       diálogo modal con backdrop, Escape, foco inicial y retorno; reapertura
       tras Escape; polyfill por feature-detect con prueba de mutación) y con
       Pest donde toque (`CACHE_VERSION` nueva en `ServiceWorkerTest`).
-- [ ] Nuevos e2e: menú completo dentro del viewport en pantalla corta, Escape
+- [x] Nuevos e2e: menú completo dentro del viewport en pantalla corta, Escape
       cierra la confirmación sin ejecutar la acción y devuelve el foco, el
       backdrop no cierra, reapertura tras Escape, y ninguna aserción existente
       eliminada.
-- [ ] `php artisan test`, `npx playwright test`, `vendor/bin/pint --test` y
+- [x] `php artisan test`, `npx playwright test`, `vendor/bin/pint --test` y
       `vendor/bin/phpstan analyse` en verde, y axe sin violaciones a 375 y
       1280 px en claro y en oscuro con el menú y cada confirmación abiertos.
-- [ ] Prueba de mutación de la garantía sin corte (romper el gateo `@supports`
+- [x] Prueba de mutación de la garantía sin corte (romper el gateo `@supports`
       o la altura máxima del panel hace fallar el e2e).
-- [ ] `AGENTS.md` y `docs/ui-guidelines.md` documentan la convención nueva
+- [x] `AGENTS.md` y `docs/ui-guidelines.md` documentan la convención nueva
       (popover/dialog, backdrop, ids de las confirmaciones) y las clases
       reservadas vigentes.
-- [ ] `CACHE_VERSION` `v7`, versión **1.8.0** en `CHANGELOG.md` y roadmap en
+- [x] `CACHE_VERSION` `v7`, versión **1.8.0** en `CHANGELOG.md` y roadmap en
       «Hecho ✅» tras `/sdd:validate`.
 
 ## Dudas abiertas
@@ -227,3 +228,43 @@ ambigüedades de redacción corregidas sin cambiar alcance.
   más alta que un viewport corto, lista borrada por otro dispositivo con el
   diálogo abierto, Escape con página scrolleada) los cubre comportamiento
   nativo o el manejo de error existente, sin RF nuevo.
+
+### Fase 8 — corrección tras revisión de T0–T7 (2026-12-07)
+
+Revisión del commit de T0–T7 contra la spec y el navegador real. Sin cambio de
+alcance; se acotan o aclaran tres puntos:
+
+- **RF-3** acotado a «foco dentro del panel o en `body`», que es lo que el plan
+  y el código ya hacían (no se le quita el foco a otro control).
+- **RF-19**: la base «debajo del botón y alineada a la derecha» exige, con
+  popover nativo, calcular la posición en JS al abrir, porque el panel vive en
+  la capa superior y su bloque contenedor es el viewport, no el contenedor
+  `relative`.
+- **Versión de Safari** del caso límite del polyfill: la cifra «18.3» no estaba
+  verificada y se retira; con MDN Browser Compat Data 8.1.12 el atributo
+  `popover` llega en Safari y Safari iOS 17 (Chrome 114, Firefox 125).
+
+## Cambios
+
+### CHG-1 — 2026-12-08 — Correcciones de la home y de «Quitar de mis listas» fuera de alcance original
+
+- Tipo: add (registro retroactivo; el código ya estaba en el árbol de trabajo)
+- RF: ninguno. Ajusta «Fuera de alcance», que excluía «Quitar de mis listas».
+- Motivo: tres correcciones menores de interfaz hechas durante la feature,
+  sin relación con los overlays nativos:
+  - Crear una lista con el nombre vacío muestra el aviso en línea «Escribe un
+    nombre para la lista.» y no envía la petición (el formulario pasa a
+    `novalidate`); el aviso se limpia al escribir.
+  - «Quitar de mis listas» olvida la lista en este dispositivo y vuelve a la
+    home en vez de dejar al usuario en una vista que ya no la recuerda; la
+    lista sigue existiendo en el servidor.
+  - Las confirmaciones nombran la lista y cuentan sus ítems o los comprados,
+    deshabilitan el botón mientras se envía («Eliminando…», «Limpiando…»),
+    muestran su error de red dentro del diálogo, bloquean el scroll de la
+    página de atrás y entran y salen con una animación corta (fundido de
+    100 ms con movimiento reducido).
+  - Escape cierra los editores de moneda y presupuesto y devuelve el foco al
+    botón de opciones, como el de renombrar.
+  - Los diálogos repiten el texto de error mientras están cerrados, por lo
+    que un e2e heredado (`list-weekly`) filtra al aviso visible.
+- Verificación: `tests/e2e/home.spec.js` y `list-memory.spec.js`.
