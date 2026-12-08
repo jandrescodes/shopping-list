@@ -14,6 +14,10 @@ it('serves the web app manifest with the required keys', function () {
 
     $sizes = collect($manifest['icons'])->pluck('sizes');
     expect($sizes)->toContain('192x192')->toContain('512x512');
+
+    // El icono maskable lleva su propio margen de seguridad: nunca se declara junto a `any`.
+    $purposes = collect($manifest['icons'])->pluck('purpose');
+    expect($purposes)->toContain('maskable')->not->toContain('any maskable');
 });
 
 it('serves the PWA icons as PNG', function () {
