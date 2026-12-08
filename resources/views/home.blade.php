@@ -14,9 +14,9 @@
         <h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Nueva lista
         </h2>
-        <form x-on:submit.prevent="create" class="flex gap-2">
+        <form x-on:submit.prevent="create" novalidate class="flex gap-2">
             <label for="list-name" class="sr-only">Nombre de la lista</label>
-            <x-text-input id="list-name" name="name" x-model="name" maxlength="60" required autocomplete="off"
+            <x-text-input id="list-name" name="name" x-model="name" x-on:input="error = ''" maxlength="60" required autocomplete="off"
                 placeholder="Feria del sábado" class="min-w-0 flex-1" />
             <x-button.primary x-bind:disabled="busy" class="disabled:opacity-50">
                 Crear

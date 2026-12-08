@@ -31,6 +31,10 @@ document.addEventListener('alpine:init', () => {
         busy: false,
         error: '',
         async create() {
+            if (this.name.trim() === '') {
+                this.error = 'Escribe un nombre para la lista.';
+                return;
+            }
             this.busy = true;
             this.error = '';
             try {
