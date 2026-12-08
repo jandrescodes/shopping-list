@@ -220,6 +220,6 @@ vistas delgadas, sin lógica de negocio.
   total, `h2` de sección y botones con estilo de enlace: dependen de directivas
   de Alpine sin valor o de locators por posición. Sus inconsistencias visuales
   se conservan hasta que una spec las unifique.
-- **Verificación de un cambio en una pieza.** `view:clear`, `npm run build` y
+- **Verificación de un cambio en una pieza.** `view:clear`, `pnpm run build` y
   comparar el hash del CSS compilado; `php artisan test` (incluye
   `ViewComponentsTest`) y Playwright completo sin editar specs.

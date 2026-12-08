@@ -5,6 +5,19 @@ Todos los cambios notables de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Cambiado
+
+- **pnpm.** El front pasa de npm a pnpm 12.26.0: `packageManager` fija la
+  versión y `pnpm-lock.yaml` reemplaza a `package-lock.json`. El CI, el deploy
+  y los tests de navegador usan pnpm. Las dependencias siguen con versión
+  exacta.
+
+### Seguridad
+
+- `concurrently` sube a 9.2.5 y cierra el aviso de `shell-quote`.
+
 ## [1.8.0] - 2026-12-08
 
 ### Cambiado

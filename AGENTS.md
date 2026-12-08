@@ -15,8 +15,8 @@ correr en el hosting compartido Premium de Hostinger. Sin cuentas de usuario: el
   no SQLite: copiar `.env.testing.example` a `.env.testing` y crear la BD
   `shopping_list_testing` una vez. Se usa MySQL para ejercitar los row locks
   de `App\Support\ListVersion` y los tipos/largos de columna reales.
-- Tests de navegador (capa de cliente): `npx playwright test`. `playwright.config.js`
-  levanta su propio server (`npm run build` + `migrate:fresh` + `serve` con
+- Tests de navegador (capa de cliente): `pnpm exec playwright test`. `playwright.config.js`
+  levanta su propio server (`pnpm run build` + `migrate:fresh` + `serve` con
   `APP_ENV=testing`, puerto 8199). Requisito: `.env.testing` debe fijar
   `SESSION_DRIVER=cookie` — el saneamiento de T0 borró la tabla `sessions`, así
   que con el driver `database` por defecto el server HTTP responde 500 y el
@@ -32,13 +32,13 @@ correr en el hosting compartido Premium de Hostinger. Sin cuentas de usuario: el
   `tests/e2e/dark-mode.spec.js` emula `colorScheme` y audita con axe; las
   páginas 500 y 503 no tienen ruta en el server e2e, así que renderiza su Blade
   con `artisan tinker` (fuerza los assets compilados, ignora `public/hot`).
-  Primera vez: `npx playwright install chromium`.
+  Primera vez: `pnpm exec playwright install chromium`.
 - Análisis estático: `vendor/bin/phpstan analyse` (Larastan nivel 5, sin
   baseline; corre en CI). Corrige la causa (PHPDoc genéricos como
   `HasMany<Item, $this>`, `@mixin` en los Resources), no ignores el error.
 - Lint/formato: `vendor/bin/pint` (`php artisan pint` no existe: Pint no
   registra comando de Artisan en este repo)
-- Assets: `npm run build`
+- Assets: `pnpm run build`
 
 > `laravel/pint` queda en `<=1.30.4` (`ignore` en `.github/dependabot.yml`): desde 1.30.5
 > exige PHP 8.3. Retirar la regla al subir de PHP.
@@ -71,9 +71,15 @@ correr en el hosting compartido Premium de Hostinger. Sin cuentas de usuario: el
   cliente nuevo, con objetivo de navegadores Baseline «Widely available» y sin
   más límite. En un refactor que exige marcado y CSS idénticos solo se
   consulta; sus mejoras van a una spec propia.
-- Package manager: `npm` (no pnpm). Dependencias de front con versión exacta
-  pineada (`npm i --save-exact`); del front, a Hostinger sube `public/build/`
-  (compilado en el runner), nunca `node_modules/`.
+- Package manager: `pnpm` (versión fijada en `packageManager` de `package.json`
+  y activada con `corepack enable pnpm`; no hay `package-lock.json`). Dependencias
+  de front con versión exacta pineada (`pnpm add --save-exact`); del front, a
+  Hostinger sube `public/build/` (compilado en el runner), nunca `node_modules/`.
+  Al subir la versión de pnpm, verifícala en la fuente oficial y actualiza
+  `packageManager`; `pnpm/action-setup` la lee de ahí.
+  El script `preinstall` de `package.json` rechaza `npm install` y
+  `package-lock.json`/`yarn.lock` están en `.gitignore`: así nadie genera un
+  lockfile que el CI no usa.
 
 ## Archivos / módulos clave
 
@@ -234,7 +240,7 @@ Transport-Security`, todas las respuestas) y `ReferrerPolicy` (`no-referrer`:
 
 - Ejecuta `php artisan test` y confirma en la respuesta que pasa.
 - Si tocaste la capa de cliente (`resources/js/`), ejecuta también
-  `npx playwright test` y confírmalo.
+  `pnpm exec playwright test` y confírmalo.
 - Ejecuta `vendor/bin/pint` y `vendor/bin/phpstan analyse` sobre el proyecto.
 
 ## Planificación de features (Spec-Driven Development)
@@ -285,7 +291,7 @@ documento derivado de los artefactos, tras aprobar una propuesta.
 - Docs profile: lite
 - **Verificación como puerta**: ninguna tarea se marca `[x]` sin
   `php artisan test` en verde y, si tocó `resources/js/`, también
-  `npx playwright test`.
+  `pnpm exec playwright test`.
 - El bloque `## Cierre de la feature` de `tasks.md` va fuera de la numeración
   `Tn` y no se implementa con `/sdd:implement`.
 - No modificar `specs/` fuera de su fase salvo petición explícita.

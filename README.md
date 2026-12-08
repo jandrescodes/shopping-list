@@ -65,7 +65,7 @@ la **única llave de acceso**: no hay registro, login ni contraseñas.
 - PHP **8.2**
 - MySQL
 - Composer
-- Node.js con **npm**
+- Node.js con **pnpm** (se activa con `corepack enable pnpm`; la versión la fija `packageManager`)
 
 ## Instalación
 
@@ -74,14 +74,14 @@ git clone https://github.com/jandrescodes/shopping-list.git
 cd shopping-list
 
 composer install
-npm install
+pnpm install
 
 cp .env.example .env
 php artisan key:generate
 # Ajusta DB_DATABASE / DB_USERNAME / DB_PASSWORD en .env
 php artisan migrate
 
-npm run build
+pnpm run build
 php artisan serve
 ```
 
@@ -93,16 +93,16 @@ La app queda en `http://localhost:8000`.
 | ----------------------- | ----------------------------------------------------------------------------- |
 | Servidor de desarrollo  | `php artisan serve`                                                           |
 | Tests API/persistencia  | `php artisan test` (Pest 3.8)                                                 |
-| Tests de navegador      | `npx playwright test`                                                         |
+| Tests de navegador      | `pnpm exec playwright test`                                                   |
 | Lint/formato            | `vendor/bin/pint`                                                             |
 | Análisis estático       | `vendor/bin/phpstan analyse` (Larastan, nivel 5)                              |
-| Compilar assets         | `npm run build`                                                               |
+| Compilar assets         | `pnpm run build`                                                              |
 | Purgar lápidas          | `php artisan items:purge-tombstones --before=<fecha>`                         |
 | Purgar listas inactivas | `php artisan lists:purge-inactive` (requiere `SHOPPING_LIST_INACTIVE_MONTHS`) |
 
 Los tests de API corren contra **MySQL**, no SQLite: copia
 `.env.testing.example` a `.env.testing`, crea la BD `shopping_list_testing` y
-ejecuta `npx playwright install chromium` la primera vez.
+ejecuta `pnpm exec playwright install chromium` la primera vez.
 
 > El entorno usa PHP 8.2, que fija el techo de herramientas: Pest 4 y
 > `pest-plugin-browser` exigen PHP 8.3+, así que los tests de la capa de cliente

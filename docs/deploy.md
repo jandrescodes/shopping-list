@@ -49,11 +49,11 @@ servidor (paso 4). No se versiona ni se guarda como secreto de GitHub.
       `vendor/` cacheado por `hashFiles('composer.lock')` (key
       `composer-prod-*`, separada de la del job `test` porque `--no-dev` da un
       árbol de dependencias distinto).
-    - `npm ci && npm run build` en el runner (genera `public/build/`); el
-      registro de npm queda cacheado vía `cache: npm` de `actions/setup-node`
-      (`npm ci` siempre reinstala `node_modules/` desde cero, así que cachear
-      ese directorio no ahorra nada — lo que evita la descarga de red es la
-      caché del registro).
+    - `pnpm install --frozen-lockfile && pnpm run build` en el runner (genera
+      `public/build/`); `pnpm/action-setup` toma la versión de `packageManager`
+      y el store de pnpm queda cacheado vía `cache: pnpm` de
+      `actions/setup-node` (cachear `node_modules/` no ahorra nada: lo que
+      evita la descarga de red es la caché del store).
     - `rsync -az --delete` al `$HOSTINGER_APP_PATH` del servidor, excluyendo
       `.git/`, `.github/`, `docs/`, `specs/`, `tests/`, `node_modules/`, `.env*`,
       `/storage/`, `playwright.config.js`, `phpunit.xml`. **`vendor/` y
@@ -157,7 +157,7 @@ creados. Queda:
 
 ```bash
 composer install --no-dev --optimize-autoloader
-npm ci && npm run build
+pnpm install --frozen-lockfile && pnpm run build
 rsync -az --delete \
   -e "ssh -p 65002" \
   --exclude='.git/' --exclude='.github/' --exclude='docs/' --exclude='specs/' \
