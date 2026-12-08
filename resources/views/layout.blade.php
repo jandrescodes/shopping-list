@@ -22,7 +22,7 @@
     {{-- Solo md+: en móvil el título de cada página ya ocupa ese lugar y la
          barra de marca le quitaría pantalla al contenido. --}}
     <header class="mx-auto hidden w-full max-w-2xl items-center gap-2 px-10 pt-8 md:flex">
-        <img src="{{ asset('icons/icon-32.png') }}" alt="" width="24" height="24" class="size-6 rounded-md">
+        <img src="{{ asset('icons/logo.svg') }}" alt="" width="28" height="28" class="size-7">
         <span class="text-sm font-semibold tracking-tight text-gray-700 dark:text-gray-300">Lista de compras</span>
     </header>
 

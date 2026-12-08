@@ -23,6 +23,7 @@ const STATIC_SHELL = [
     '/manifest.json',
     '/favicon.ico',
     '/icons/icon-32.png',
+    '/icons/logo.svg',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
 ];
