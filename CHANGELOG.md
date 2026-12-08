@@ -5,6 +5,34 @@ Todos los cambios notables de este proyecto se documentan aquí.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto se adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.8.0] - 2026-12-08
+
+### Cambiado
+
+- **Menú de opciones nativo.** Es un `popover`: cierra con clic fuera o
+  Escape y se coloca junto a su botón sin salirse de la pantalla. Los
+  navegadores sin `popover` cargan un polyfill bajo demanda.
+- **Confirmaciones nativas.** Eliminar la lista y limpiar comprados son
+  `<dialog>` modales: el foco empieza en «Cancelar», Escape cierra sin
+  ejecutar la acción y los errores se ven dentro del diálogo. Indican el
+  nombre de la lista y cuántos ítems afectan. Validada en
+  `specs/009-practicas-web-modernas/`.
+- **Cliente de la lista modular.** `list.js` se divide en módulos por tema
+  (`resources/js/list/`) sin cambio de comportamiento.
+- **Service worker.** `CACHE_VERSION` sube a `v7`.
+
+### Corregido
+
+- Crear una lista sin nombre ahora avisa en vez de no hacer nada.
+- «Quitar de mis listas» vuelve al inicio.
+- Escape cierra los editores de moneda y presupuesto y devuelve el foco al
+  menú.
+
+### Limitaciones conocidas
+
+- El cierre de una confirmación con el gesto «atrás» del celular no tiene
+  prueba automática.
+
 ## [1.7.1] - 2026-11-30
 
 ### Cambiado

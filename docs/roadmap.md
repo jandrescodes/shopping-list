@@ -127,22 +127,25 @@
   Pest, 166 Playwright, Larastan y `pint --test` en verde, axe sin violaciones).
   → `specs/008-componentes-blade/`
 
+- **Prácticas web modernas en la interfaz** — feature completa (T0-T16 +
+  cierre), versión **1.8.0** (2026-12-08). El menú de opciones es un `popover`
+  nativo con posicionamiento por anchor (respaldo por JS), y las
+  confirmaciones de eliminar y limpiar son `<dialog>` modales; polyfill por
+  feature-detect y `CACHE_VERSION` `v7`. Validada RF por RF en
+  `specs/009-practicas-web-modernas/validation.md` (veredicto: spec cumplida
+  con una desviación aceptada: el gesto atrás del celular no se verificó; 292
+  Pest, 220 Playwright, Larastan y `pint --test` en verde, axe sin
+  violaciones).
+  → `specs/009-practicas-web-modernas/`
+
 ## Siguiente 🔜
 
-- Sin features en curso. Siguiente candidata: spec 009 (ver Backlog).
+Sin feature en curso.
 
 ## Backlog / ideas 💡
 
 Por orden de valor. Todas caben en el hosting compartido sin colas ni procesos
 persistentes.
-
-- **Prácticas web modernas en la interfaz** (spec 009, después de la 008) —
-  aplicar la skill `modern-web-guidance` sobre los componentes ya extraídos:
-  Popover o `<dialog>` nativos para el menú de opciones y los paneles de
-  confirmación, y posicionamiento con anchor para que el menú no se corte en
-  el borde. A diferencia de la 008, cambia marcado y comportamiento: lleva RF
-  propios y la suite e2e completa como puerta, con cuidado con los `id`, los
-  fondos reservados y los locators (ver `AGENTS.md`).
 
 Descartado a propósito (no recomendado para una lista familiar en hosting
 compartido): categorías de ítems, historial de compras, notificaciones push y
